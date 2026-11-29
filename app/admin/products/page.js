@@ -63,7 +63,7 @@ export default function AdminProductsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">
-            Produce Catalog & Inventory
+            Product Catalog & Inventory
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-1">
             Audit agricultural items, approve incoming harvest submissions, adjust pricing/stock and moderate listings.
@@ -72,7 +72,7 @@ export default function AdminProductsPage() {
 
         <div className="flex items-center gap-2">
           <span className="text-xs bg-green-50 text-green-700 font-bold px-3 py-1.5 rounded-xl border border-green-200">
-            {products.length} Total Produce Items
+            {products.length} Total Products
           </span>
         </div>
       </div>
@@ -85,7 +85,7 @@ export default function AdminProductsPage() {
           </span>
           <input
             type="text"
-            placeholder="Search by produce name, category or farmer name..."
+            placeholder="Search by product name, category or farmer name..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:bg-white transition"
@@ -156,7 +156,7 @@ export default function AdminProductsPage() {
                       <div className="flex items-center gap-2.5">
                         <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0 border border-gray-200 flex items-center justify-center">
                           {p.image ? (
-                            <Image src={p.image} alt={p.name} fill sizes="40px" className="w-full h-full object-cover" />
+                            <Image src={p.image} alt={p.name} fill unoptimized sizes="40px" className="w-full h-full object-cover" />
                           ) : (
                             <Icon name="leaf" className="w-5 h-5 text-green-700" />
                           )}
@@ -258,7 +258,7 @@ export default function AdminProductsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
             <h3 className="text-lg font-bold text-gray-900 mb-1">
-              Edit Produce: {editingProduct.name}
+              Edit Product: {editingProduct.name}
             </h3>
             <p className="text-xs text-gray-400 mb-4">Farmer: {editingProduct.farmerName}</p>
 
@@ -314,7 +314,7 @@ export default function AdminProductsPage() {
       <ConfirmDialog
         isOpen={Boolean(deleteDialogProduct)}
         title={`Remove Product: ${deleteDialogProduct?.name}?`}
-        message="This action permanently deletes the produce listing from the marketplace catalog and cancels active customer cart references."
+        message="This action permanently deletes the product listing from the marketplace catalog and cancels active customer cart references."
         confirmLabel="Confirm Delete"
         confirmVariant="danger"
         onConfirm={handleConfirmDelete}

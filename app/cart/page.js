@@ -76,16 +76,37 @@ export default function CartPage() {
   const freeDeliveryThreshold = 199;
   const amountToFreeDelivery = freeDeliveryThreshold - subtotal;
 
-  const handleCheckoutSubmit = (e) => {
-    e.preventDefault();
-    setPlacedOrder({
-      id: Math.floor(100000 + Math.random() * 900000),
-      total,
+  const handleCheckoutSubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const response = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: cartItems.map((item) => ({
+          productId: item.id,
+          quantity: item.quantity,
+        })),
+        total,
+      }),
     });
+    if (!response.ok) {
+      const err = await response.json();
+      alert('Order failed: ' + (err.message || 'Unknown error'));
+      return;
+    }
+    const data = await response.json();
+    setPlacedOrder({ id: data.order.id, total: data.order.total });
+    // Clear cart after short delay to show confirmation UI
     setTimeout(() => {
       clearCart();
     }, 500);
-  };
+  } catch (err) {
+    console.error('Checkout error:', err);
+    alert('Failed to place order.');
+  }
+};
+
 
   return (
     <PageWrapper>
@@ -106,7 +127,7 @@ export default function CartPage() {
             <p className="text-white/60 text-base mt-3">
               {cartCount > 0
                 ? `You have ${cartCount} ${cartCount === 1 ? 'item' : 'items'} in your cart.`
-                : 'Review your selected fresh produce.'}
+                : 'Review your selected fresh products.'}
             </p>
           </div>
 
@@ -129,7 +150,7 @@ export default function CartPage() {
             <div className="w-24 h-24 bg-green-50 rounded-full flex items-center justify-center text-[#155d38] mx-auto mb-6"><Icon name="cart" className="w-10 h-10" /></div>
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Your Cart is Empty</h2>
             <p className="text-gray-500 text-sm leading-relaxed mb-8 max-w-sm mx-auto">
-              Looks like you haven&apos;t added any farm fresh produce yet. Connect directly with local farmers today!
+              Looks like you haven&apos;t added any farm fresh products yet. Connect directly with local farmers today!
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
@@ -383,7 +404,7 @@ export default function CartPage() {
                 <div className="mx-auto mb-4 grid w-16 h-16 place-items-center rounded-full bg-[#e5f7e8] text-[#155d38]"><Icon name="sparkles" className="w-8 h-8" /></div>
                 <h3 className="text-2xl font-extrabold text-gray-900 mb-2">Order Confirmed!</h3>
                 <p className="text-gray-600 text-sm mb-4">
-                  Thank you for supporting local farmers! Your fresh produce order has been placed successfully in simulation mode.
+                  Thank you for supporting local farmers! Your fresh product order has been placed successfully in simulation mode.
                 </p>
                 <div className="bg-green-50 p-4 rounded-xl text-xs text-green-800 mb-6 text-left space-y-1">
                   <p><strong>Order ID:</strong> #{placedOrder.id}</p>
@@ -410,7 +431,7 @@ export default function CartPage() {
                   <h3 className="text-xl font-bold text-gray-900">Checkout Preview</h3>
                 </div>
                 <p className="text-xs text-gray-500 mb-6">
-                  Confirm your delivery address for your fresh farm produce order.
+                  Confirm your delivery address for your fresh farm product order.
                 </p>
 
                 <form onSubmit={handleCheckoutSubmit} className="space-y-4">

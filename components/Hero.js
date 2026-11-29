@@ -15,7 +15,7 @@ export default function Hero() {
             <span className="block text-[#79e87e]">One market.</span>
           </h1>
           <p className="mt-8 max-w-xl text-lg sm:text-xl leading-relaxed text-white/72">
-            Meet the people growing your food and buy seasonal produce directly from farms in your community.
+            Meet the people growing your food and buy seasonal products directly from farms in your community.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/products" className="btn-primary">Explore the market</Link>
@@ -44,7 +44,7 @@ export default function Hero() {
           <div className="relative min-h-[22rem] sm:min-h-[30rem] overflow-hidden rounded-[2.75rem] border border-white/15">
             <Image
               src="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1500&q=88"
-              alt="A vibrant local produce market"
+              alt="A vibrant local product market"
               fill
               priority
               sizes="(min-width: 1024px) 58vw, 100vw"

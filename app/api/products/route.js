@@ -30,6 +30,7 @@ export async function POST(request) {
     const unit = typeof body.unit === 'string' ? body.unit.trim() : '';
     const price = Number(body.price);
     const stock = Number(body.stock);
+    const image = typeof body.image === 'string' ? body.image.trim() : '';
 
     if (name.length < 2 || name.length > 120 || description.length < 10 || description.length > 1000) {
       return NextResponse.json({ message: 'Enter a valid product name and a description of at least 10 characters.' }, { status: 400 });
@@ -54,6 +55,7 @@ export async function POST(request) {
       price,
       stock,
       isOrganic: body.isOrganic === true,
+      image,
     });
 
     return NextResponse.json({ product: product.toJSON() }, { status: 201 });

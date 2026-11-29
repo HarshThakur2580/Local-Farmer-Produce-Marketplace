@@ -163,7 +163,7 @@ export default function AdminDashboardPage() {
                 Manage
               </Link>
             </div>
-            <p className="text-xs text-gray-400 mb-6">Distribution of produce listings</p>
+            <p className="text-xs text-gray-400 mb-6">Distribution of product listings</p>
 
             <div className="space-y-4">
               {categories.slice(0, 5).map((category) => {

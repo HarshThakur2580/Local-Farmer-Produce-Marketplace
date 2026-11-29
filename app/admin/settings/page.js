@@ -126,7 +126,7 @@ export default function AdminSettingsPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Commission Rate on Gross Produce Sales (%)
+                  Commission Rate on Gross Product Sales (%)
                 </label>
                 <input
                   type="number"
@@ -207,7 +207,7 @@ export default function AdminSettingsPage() {
 
               <label className="flex items-center justify-between p-3.5 rounded-2xl bg-gray-50 hover:bg-gray-100/70 cursor-pointer select-none border border-gray-100">
                 <div>
-                  <p className="text-xs font-bold text-gray-900">Mandatory Produce Quality Sign-off</p>
+                  <p className="text-xs font-bold text-gray-900">Mandatory Product Quality Sign-off</p>
                   <p className="text-[11px] text-gray-500">
                     Every harvest submission must be approved in the Approvals Hub
                   </p>

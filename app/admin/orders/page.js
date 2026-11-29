@@ -128,7 +128,7 @@ export default function AdminOrdersPage() {
                 <th className="py-3 px-4">Order ID</th>
                 <th className="py-3 px-4">Customer</th>
                 <th className="py-3 px-4">Producer</th>
-                <th className="py-3 px-4">Produce Summary</th>
+                <th className="py-3 px-4">Product Summary</th>
                 <th className="py-3 px-4">Amount</th>
                 <th className="py-3 px-4">Fulfillment Stage</th>
                 <th className="py-3 px-4">Payment</th>
@@ -247,7 +247,7 @@ export default function AdminOrdersPage() {
                 <p><strong>Customer:</strong> {selectedOrder.customerName} ({selectedOrder.customerEmail})</p>
                 <p><strong>Destination:</strong> {selectedOrder.deliveryAddress}</p>
                 <p><strong>Producer Farm:</strong> {selectedOrder.farmerName}</p>
-                <p><strong>Produce Items:</strong> {selectedOrder.itemsSummary}</p>
+                <p><strong>Product Items:</strong> {selectedOrder.itemsSummary}</p>
                 <p><strong>Payment Method:</strong> {selectedOrder.paymentMethod} (<Badge status={selectedOrder.paymentStatus} />)</p>
                 <p><strong>Total Amount:</strong> <span className="font-extrabold text-green-700 text-sm">₹{selectedOrder.total.toFixed(2)}</span></p>
               </div>

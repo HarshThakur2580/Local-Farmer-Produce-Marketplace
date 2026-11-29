@@ -68,7 +68,7 @@ export default function AdminApprovalsPage() {
         {[
           { id: 'all', label: 'All Pending Items', count: totalPending },
           { id: 'farmers', label: 'Farmer Applications', count: pendingFarmers.length },
-          { id: 'products', label: 'Produce Listings', count: pendingProducts.length },
+          { id: 'products', label: 'Product Listings', count: pendingProducts.length },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -96,7 +96,7 @@ export default function AdminApprovalsPage() {
           <div className="w-20 h-20 bg-green-50 text-green-700 rounded-full flex items-center justify-center mx-auto mb-4"><Icon name="sparkles" className="w-9 h-9" /></div>
           <h2 className="text-lg font-bold text-gray-900 mb-1">Queue is Clear!</h2>
           <p className="text-xs sm:text-sm text-gray-500 max-w-sm mx-auto mb-6">
-            All submitted farmer applications and produce listings have been verified and processed.
+            All submitted farmer applications and product listings have been verified and processed.
           </p>
           <div className="flex justify-center gap-3">
             <Link
@@ -172,7 +172,7 @@ export default function AdminApprovalsPage() {
           {(activeTab === 'all' || activeTab === 'products') && pendingProducts.length > 0 && (
             <div className="space-y-3">
               <h2 className="text-sm font-bold text-gray-800 flex items-center gap-2">
-                <Icon name="leaf" className="w-5 h-5" /> Produce listings awaiting approval ({pendingProducts.length})
+                <Icon name="leaf" className="w-5 h-5" /> Product listings awaiting approval ({pendingProducts.length})
               </h2>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -240,7 +240,7 @@ export default function AdminApprovalsPage() {
         title={
           rejectDialog?.type === 'farmer'
             ? `Reject Farmer Application: ${rejectDialog?.item?.name}?`
-            : `Reject Produce Listing: ${rejectDialog?.item?.name}?`
+            : `Reject Product Listing: ${rejectDialog?.item?.name}?`
         }
         message="Please provide a clear reason for rejecting this submission. This note will be recorded in the security audit logs and communicated to the applicant."
         confirmLabel="Confirm Rejection"

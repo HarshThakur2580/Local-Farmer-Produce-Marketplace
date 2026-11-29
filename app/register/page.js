@@ -191,7 +191,7 @@ export default function RegisterPage() {
                 Create Your Account
               </h1>
               <p className="text-gray-500 text-xs sm:text-sm">
-                Join our regional produce network as a buyer or producer
+                Join our regional product network as a buyer or producer
               </p>
             </div>
 
@@ -221,7 +221,7 @@ export default function RegisterPage() {
             {/* Account Type Toggle */}
             <div className="grid grid-cols-2 gap-3 mb-6 p-1.5 bg-[#e5f7e8] rounded-2xl">
               {[
-                { value: 'customer', label: 'Customer', desc: 'Shop fresh local produce', icon: 'cart' },
+                { value: 'customer', label: 'Customer', desc: 'Shop fresh local products', icon: 'cart' },
                 { value: 'farmer', label: 'Farmer', desc: 'Sell your farm harvest', icon: 'farmer' },
               ].map(({ value, label, desc, icon }) => (
                 <button

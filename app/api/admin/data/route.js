@@ -4,6 +4,7 @@ import User from '@/models/User';
 import Farmer from '@/models/Farmer';
 import Product from '@/models/Product';
 import AuditLog from '@/models/AuditLog';
+import Order from '@/models/Order';
 import { verifyServerAdminAuth } from '@/lib/server/adminService';
 
 function dateLabel(value) {
@@ -21,18 +22,25 @@ export async function GET() {
 
   try {
     await dbConnect();
-    const [users, farmerDocs, productDocs, auditDocs] = await Promise.all([
+    const [users, farmerDocs, productDocs, auditDocs, orderDocs] = await Promise.all([
       User.find().sort({ createdAt: -1 }).lean(),
       Farmer.find().sort({ createdAt: -1 }).lean(),
       Product.find().sort({ createdAt: -1 }).lean(),
       AuditLog.find().sort({ createdAt: -1 }).limit(200),
+      Order.find().sort({ createdAt: -1 }).lean(),
     ]);
 
+    // Build lookup maps
     const productsByFarmer = new Map();
     for (const product of productDocs) {
       if (!product.farmerId) continue;
       const key = product.farmerId.toString();
       productsByFarmer.set(key, (productsByFarmer.get(key) || 0) + 1);
+    }
+
+    const userMap = new Map();
+    for (const u of users) {
+      userMap.set(u._id.toString(), u);
     }
 
     const customers = users
@@ -81,7 +89,7 @@ export async function GET() {
       unit: product.unit,
       stock: product.stock,
       isOrganic: product.isOrganic,
-      image: '',
+      image: product.image || '',
       rating: product.rating || 0,
       reviewsCount: product.reviews || 0,
       status: product.status === 'active' ? 'Approved' : 'Suspended',
@@ -103,12 +111,41 @@ export async function GET() {
       createdAt: new Date().toISOString().split('T')[0],
     }));
 
+    // Transform orders into the shape the admin UI expects
+    const orders = orderDocs.map((o) => {
+      const customer = userMap.get(o.customerId?.toString()) || null;
+      const items = o.items || [];
+      const farmerName = items.length > 0 ? (items[0].farmerName || 'Unknown Farmer') : 'Unknown Farmer';
+      const itemsSummary = items.map((it) => `${it.name} x${it.quantity}`).join(', ');
+      return {
+        id: o._id.toString(),
+        customerId: o.customerId?.toString() || '',
+        customerName: customer ? customer.fullName : 'Unknown Customer',
+        customerEmail: customer ? customer.email : '',
+        farmerName,
+        items,
+        itemsSummary,
+        itemsCount: items.reduce((sum, it) => sum + it.quantity, 0),
+        total: o.total || 0,
+        status: o.status
+          ? o.status.charAt(0).toUpperCase() + o.status.slice(1)
+          : 'Pending',
+        paymentStatus: 'Paid (COD)',
+        paymentMethod: 'Cash on Delivery',
+        deliveryAddress: 'On delivery',
+        orderDate: o.createdAt,
+        createdAt: o.createdAt,
+        complaintStatus: null,
+        complaintNotes: '',
+      };
+    });
+
     return NextResponse.json({
       customers,
       farmers,
       products,
       categories,
-      orders: [],
+      orders,
       payments: [],
       reviews: [],
       notifications: [],

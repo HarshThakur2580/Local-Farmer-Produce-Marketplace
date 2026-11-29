@@ -215,7 +215,7 @@ export default function ProductsPage() {
             <div className="mx-auto mb-4 grid w-16 h-16 place-items-center rounded-full bg-[#e5f7e8] text-[#155d38]"><Icon name="leaf" className="w-8 h-8" /></div>
             <h3 className="text-lg font-bold text-gray-800 mb-1">{products.length ? 'No products match your criteria' : 'No products have been added yet'}</h3>
             <p className="text-gray-500 text-sm max-w-sm mx-auto mb-6">
-              {products.length ? 'Try adjusting your search terms or clearing the active filters.' : 'Be the first marketplace member to publish fresh produce.'}
+              {products.length ? 'Try adjusting your search terms or clearing the active filters.' : 'Be the first marketplace member to publish fresh products.'}
             </p>
             {products.length ? (
               <button onClick={handleResetFilters} className="bg-green-600 text-white text-xs font-semibold px-4 py-2.5 rounded-xl hover:bg-green-700 transition">Clear All Filters</button>

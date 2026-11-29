@@ -29,7 +29,7 @@ export default function HomeBanners() {
             <Link href="/farmers" className="soft-panel p-6 group hover:-translate-y-1">
               <span className="text-xs font-black text-[#f4511e] uppercase tracking-[0.14em]">For customers</span>
               <h3 className="text-xl font-black mt-3">Meet local growers</h3>
-              <p className="text-sm text-[#607068] mt-2">Browse real farm profiles and current produce.</p>
+              <p className="text-sm text-[#607068] mt-2">Browse real farm profiles and current products.</p>
             </Link>
             <Link href="/register" className="dark-panel p-6 group hover:-translate-y-1">
               <span className="text-xs font-black text-[#79e87e] uppercase tracking-[0.14em]">For farmers</span>

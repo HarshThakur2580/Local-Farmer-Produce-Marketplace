@@ -212,7 +212,7 @@ export function AdminProvider({ children }) {
       id: `cat-${Date.now()}`,
       name: categoryData.name,
       slug: categoryData.slug || categoryData.name.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-      description: categoryData.description || 'Agricultural produce category.',
+      description: categoryData.description || 'Agricultural product category.',
       productsCount: 0,
       status: 'Active',
       createdAt: new Date().toISOString().split('T')[0],

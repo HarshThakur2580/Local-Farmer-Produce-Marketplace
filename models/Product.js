@@ -12,6 +12,7 @@ const ProductSchema = new mongoose.Schema(
     unit: { type: String, required: true, trim: true, maxlength: 40 },
     category: { type: String, required: true, trim: true, maxlength: 80, index: true },
     stock: { type: Number, required: true, min: 0, max: 1_000_000, default: 0 },
+    image: { type: String, default: '' },
     isOrganic: { type: Boolean, default: false },
     rating: { type: Number, min: 0, max: 5, default: 0 },
     reviews: { type: Number, min: 0, default: 0 },

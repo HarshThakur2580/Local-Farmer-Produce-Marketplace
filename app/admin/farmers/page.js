@@ -301,7 +301,7 @@ export default function AdminFarmersPage() {
           actionDialog?.type === 'reject'
             ? 'Rejecting this producer application will notify the applicant and keep their record marked as Rejected in compliance logs.'
             : actionDialog?.farmer?.status === 'Approved'
-            ? 'Suspending this producer will immediately pause all their active produce listings from appearing in the customer marketplace.'
+            ? 'Suspending this producer will immediately pause all their active product listings from appearing in the customer marketplace.'
             : 'Reactivating this producer will restore their product catalog visibility in the marketplace.'
         }
         confirmLabel={

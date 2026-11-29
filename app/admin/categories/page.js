@@ -63,7 +63,7 @@ export default function AdminCategoriesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">
-            Produce Category Taxonomy
+            Product Category Taxonomy
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-1">
             Organize agricultural goods into discoverable classifications for customers and vendor listing forms.
@@ -126,7 +126,7 @@ export default function AdminCategoriesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-gray-100">
             <h3 className="text-lg font-bold text-gray-900 mb-1">
-              {editingCategory ? 'Edit Category' : 'Create Produce Category'}
+              {editingCategory ? 'Edit Category' : 'Create Product Category'}
             </h3>
             <p className="text-xs text-gray-400 mb-6">
               Categories define how products are organized across the marketplace.
@@ -197,7 +197,7 @@ export default function AdminCategoriesPage() {
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
         title={`Delete Category: ${deleteTarget?.name}?`}
-        message="Deleting this category will remove it from the product filtering navigation and unassign linked produce listings."
+        message="Deleting this category will remove it from the product filtering navigation and unassign linked product listings."
         confirmLabel="Confirm Delete"
         confirmVariant="danger"
         onConfirm={handleConfirmDelete}

@@ -1,6 +1,6 @@
 const features = [
   { tag: '01', title: 'Know your grower', description: 'Every farm profile tells you who produced your food, where it came from, and what makes it special.' },
-  { tag: '02', title: 'Buy what is in season', description: 'Browse real listings published by local farmers instead of a fixed catalogue of placeholder produce.' },
+  { tag: '02', title: 'Buy what is in season', description: 'Browse real listings published by local farmers instead of a fixed catalogue of placeholder products.' },
   { tag: '03', title: 'Keep value local', description: 'A direct connection gives customers fresher choices and farmers more control over pricing.' },
 ];
 

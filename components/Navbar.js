@@ -87,7 +87,7 @@ export default function Navbar() {
             {!authLoading && user ? (
               <>
                 <p className="px-4 text-xs text-white/55">Signed in as <strong className="text-white">{user.fullName}</strong></p>
-                {user.accountType === 'farmer' && <Link href="/products/new" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 text-sm font-bold text-[#79e87e]">Add produce</Link>}
+                {user.accountType === 'farmer' && <Link href="/products/new" onClick={() => setMenuOpen(false)} className="rounded-xl px-4 py-3 text-sm font-bold text-[#79e87e]">Add product</Link>}
                 <button onClick={() => { logout(); setMenuOpen(false); }} className="rounded-xl bg-[#79e87e] px-4 py-3 text-left text-sm font-black text-[#032515]">Sign out</button>
               </>
             ) : !authLoading ? (

@@ -18,7 +18,7 @@ export default function AboutPage() {
           <h1 className="display-title mt-8 max-w-6xl"><span className="block text-[#f4511e]">A marketplace</span><span className="block text-[#79e87e]">with roots.</span></h1>
           <div className="mt-12 grid lg:grid-cols-2 gap-8 lg:gap-16 items-end">
             <p className="text-2xl sm:text-3xl font-black leading-tight">Farm Fresh exists to make local food easier to discover, easier to sell, and easier to trust.</p>
-            <p className="text-lg leading-relaxed text-white/65">Instead of filling the site with sample farms or fixed produce, the marketplace grows through the people who use it. Farmers publish the story; customers discover what is genuinely available.</p>
+            <p className="text-lg leading-relaxed text-white/65">Instead of filling the site with sample farms or fixed products, the marketplace grows through the people who use it. Farmers publish the story; customers discover what is genuinely available.</p>
           </div>
         </div>
       </section>
@@ -32,7 +32,7 @@ export default function AboutPage() {
             <p className="mt-6 text-lg leading-relaxed text-[#40564a]">Traditional supply chains can hide the people, place, and care behind a harvest. This platform gives those details a place to live—and gives each participant a workspace suited to their role.</p>
             <div className="mt-8 grid grid-cols-2 gap-3">
               <div className="rounded-[1.5rem] bg-[#fffef8] p-5 border border-[#155d38]/10"><p className="font-black text-[#f4511e]">Customers</p><p className="text-sm text-[#607068] mt-2">Browse growers, shop listings, and keep a private cart.</p></div>
-              <div className="rounded-[1.5rem] bg-[#032515] text-white p-5"><p className="font-black text-[#79e87e]">Farmers</p><p className="text-sm text-white/60 mt-2">Build a farm profile and publish current produce.</p></div>
+              <div className="rounded-[1.5rem] bg-[#032515] text-white p-5"><p className="font-black text-[#79e87e]">Farmers</p><p className="text-sm text-white/60 mt-2">Build a farm profile and publish current products.</p></div>
             </div>
           </div>
         </div>
@@ -53,7 +53,7 @@ export default function AboutPage() {
       </section>
 
       <section className="bg-[#032515] text-white px-4 py-20 sm:py-24">
-        <div className="section-wrap text-center"><span className="eyebrow text-[#79e87e]">Take part</span><h2 className="section-title max-w-4xl mx-auto mt-6">Bring your next harvest—or your next meal—closer to home.</h2><div className="mt-8 flex flex-wrap justify-center gap-3"><Link href="/register" className="btn-primary">Join the marketplace</Link><Link href="/products" className="btn-secondary">Browse produce</Link></div></div>
+        <div className="section-wrap text-center"><span className="eyebrow text-[#79e87e]">Take part</span><h2 className="section-title max-w-4xl mx-auto mt-6">Bring your next harvest—or your next meal—closer to home.</h2><div className="mt-8 flex flex-wrap justify-center gap-3"><Link href="/register" className="btn-primary">Join the marketplace</Link><Link href="/products" className="btn-secondary">Browse products</Link></div></div>
       </section>
     </PageWrapper>
   );

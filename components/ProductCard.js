@@ -28,7 +28,7 @@ export default function ProductCard({ product }) {
     <article className="group overflow-hidden rounded-[1.75rem] border border-[#155d38]/15 bg-[#fffef8] shadow-[0_18px_45px_rgba(9,65,38,0.07)] flex flex-col hover:-translate-y-1 hover:shadow-[0_24px_55px_rgba(9,65,38,0.13)]">
       <div className="relative h-52 overflow-hidden bg-[#e5f7e8]">
         {product.image && !imgError ? (
-          <Image src={product.image} alt={product.name} fill sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" onError={() => setImgError(true)} className="object-cover group-hover:scale-105 duration-700" />
+          <Image src={product.image} alt={product.name} fill unoptimized sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" onError={() => setImgError(true)} className="object-cover group-hover:scale-105 duration-700" />
         ) : (
           <div className="w-full h-full grid place-items-center text-[#155d38]" aria-hidden="true"><Icon name="leaf" className="w-16 h-16" strokeWidth={1.25} /></div>
         )}
