@@ -296,7 +296,11 @@ export async function POST(request) {
             { new: true }
           );
           if (oldName && oldName !== name) {
-            await Product.updateMany({ category: oldName }, { $set: { category: name } });
+            const escaped = oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            await Product.updateMany(
+              { category: { $regex: `^${escaped}$`, $options: 'i' } },
+              { $set: { category: name } }
+            );
           }
         } else {
           cat = await Category.findOneAndUpdate(
@@ -305,7 +309,11 @@ export async function POST(request) {
             { upsert: true, new: true, setDefaultsOnInsert: true }
           );
           if (previousName && previousName !== name) {
-            await Product.updateMany({ category: previousName }, { $set: { category: name } });
+            const escaped = previousName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            await Product.updateMany(
+              { category: { $regex: `^${escaped}$`, $options: 'i' } },
+              { $set: { category: name } }
+            );
           }
         }
 

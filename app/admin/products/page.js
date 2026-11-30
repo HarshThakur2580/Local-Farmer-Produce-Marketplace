@@ -27,7 +27,9 @@ export default function AdminProductsPage() {
         p.category.toLowerCase().includes(q);
 
       const matchesStatus = statusFilter === 'All' || p.status === statusFilter;
-      const matchesCategory = categoryFilter === 'All' || p.category === categoryFilter;
+      const matchesCategory =
+        categoryFilter === 'All' ||
+        (p.category || '').trim().toLowerCase() === categoryFilter.trim().toLowerCase();
 
       return matchesSearch && matchesStatus && matchesCategory;
     });

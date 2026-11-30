@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext';
 export default function ProductsPage() {
   const { user } = useAuth();
   const [products, setProducts] = useState([]);
+  const [adminCategories, setAdminCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
@@ -19,11 +20,18 @@ export default function ProductsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/products', { cache: 'no-store' })
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || 'Unable to load products.');
-        if (!cancelled) setProducts(data.products || []);
+    Promise.all([
+      fetch('/api/products', { cache: 'no-store' }),
+      fetch('/api/categories', { cache: 'no-store' }),
+    ])
+      .then(async ([productsRes, categoriesRes]) => {
+        const productsData = await productsRes.json();
+        const categoriesData = categoriesRes.ok ? await categoriesRes.json() : { categories: [] };
+        if (!productsRes.ok) throw new Error(productsData.message || 'Unable to load products.');
+        if (!cancelled) {
+          setProducts(productsData.products || []);
+          setAdminCategories(categoriesData.categories || []);
+        }
       })
       .catch((error) => {
         if (!cancelled) setLoadError(error.message);
@@ -34,17 +42,28 @@ export default function ProductsPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const categories = useMemo(
-    () => ['All', ...Array.from(new Set(products.map((product) => product.category))).sort()],
-    [products]
-  );
+  const categories = useMemo(() => {
+    const byLower = new Map();
+    for (const cat of adminCategories) {
+      if (cat?.name) byLower.set(cat.name.trim().toLowerCase(), cat.name.trim());
+    }
+    for (const product of products) {
+      const raw = (product.category || '').trim();
+      if (raw && !byLower.has(raw.toLowerCase())) {
+        byLower.set(raw.toLowerCase(), raw);
+      }
+    }
+    return ['All', ...Array.from(byLower.values()).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))];
+  }, [adminCategories, products]);
 
   // Filter and sort products
   const filteredProducts = useMemo(() => {
     return products
       .filter((p) => {
-        // Category filter
-        const matchesCategory = activeCategory === 'All' || p.category === activeCategory;
+        // Category filter (case-insensitive to stay synced with Admin Category Taxonomy)
+        const matchesCategory =
+          activeCategory === 'All' ||
+          (p.category || '').trim().toLowerCase() === activeCategory.trim().toLowerCase();
 
         // Search query (name, farmer, category, location)
         const q = searchQuery.trim().toLowerCase();

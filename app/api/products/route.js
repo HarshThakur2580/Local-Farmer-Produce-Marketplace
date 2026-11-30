@@ -70,6 +70,16 @@ export async function POST(request) {
 
     const status = settings.autoApproveProducts ? 'active' : 'pending';
 
+    // Match official Admin Category name case-insensitively so casing never splits categories
+    const slug = category.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'general';
+    const existingCategory = await Category.findOne({
+      $or: [
+        { slug },
+        { name: { $regex: `^${category.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } },
+      ],
+    });
+    const canonicalCategory = existingCategory ? existingCategory.name : category;
+
     const product = await Product.create({
       createdBy: user._id,
       farmerId: farmer?._id || null,
@@ -77,7 +87,7 @@ export async function POST(request) {
       location: farmer?.location || user.location || '',
       name,
       description,
-      category,
+      category: canonicalCategory,
       unit,
       price,
       stock,
@@ -87,20 +97,14 @@ export async function POST(request) {
       status,
     });
 
-    // Ensure the category exists in Category collection
-    const slug = category.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'general';
-    await Category.updateOne(
-      { slug },
-      {
-        $setOnInsert: {
-          name: category,
-          slug,
-          description: `Local farm ${category.toLowerCase()} listings.`,
-          status: 'Active',
-        },
-      },
-      { upsert: true }
-    ).catch(() => {});
+    if (!existingCategory) {
+      await Category.create({
+        name: canonicalCategory,
+        slug,
+        description: `Local farm ${canonicalCategory.toLowerCase()} listings.`,
+        status: 'Active',
+      }).catch(() => {});
+    }
 
     return NextResponse.json(
       {

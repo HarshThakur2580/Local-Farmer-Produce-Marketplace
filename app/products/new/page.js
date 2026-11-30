@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -9,6 +9,14 @@ import Icon from '@/components/Icon';
 import { useAuth } from '@/context/AuthContext';
 
 const initialForm = { name: '', description: '', price: '', unit: 'kg', category: '', stock: '', isOrganic: false, image: '', imageFileId: '' };
+
+const FALLBACK_CATEGORIES = [
+  'Cash & Commercial Crops',
+  'Dairy, Poultry & Livestock',
+  'Fruits',
+  'Grains',
+  'Vegetables',
+];
 
 const PRESET_IMAGES = [
   { label: 'Tomatoes', url: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80' },
@@ -23,12 +31,30 @@ export default function NewProductPage() {
   const router = useRouter();
   const { user, isLoading } = useAuth();
   const [form, setForm] = useState(initialForm);
+  const [categoryOptions, setCategoryOptions] = useState(FALLBACK_CATEGORIES);
   const [imageMode, setImageMode] = useState('upload'); // 'upload' | 'url'
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadNote, setUploadNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [approvalNotice, setApprovalNotice] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/categories', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        const names = (data?.categories || []).map((c) => c.name).filter(Boolean);
+        if (names.length > 0) {
+          setCategoryOptions(names);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const update = (event) => {
     const { name, value, type, checked } = event.target;
@@ -125,7 +151,21 @@ export default function NewProductPage() {
                     <span>{approvalNotice}</span>
                   </div>
                 )}
-                <div className="grid sm:grid-cols-2 gap-4"><Field label="Product name"><input name="name" value={form.name} onChange={update} required minLength={2} maxLength={120} className="input" /></Field><Field label="Category"><input name="category" value={form.category} onChange={update} required maxLength={80} placeholder="Vegetables, Fruits…" className="input" /></Field></div>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Field label="Product name">
+                    <input name="name" value={form.name} onChange={update} required minLength={2} maxLength={120} className="input" />
+                  </Field>
+                  <Field label="Category">
+                    <select name="category" value={form.category} onChange={update} required className="input bg-white">
+                      <option value="">Select a category…</option>
+                      {categoryOptions.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
                 <Field label="Description"><textarea name="description" value={form.description} onChange={update} required minLength={10} maxLength={1000} rows={4} className="input" /></Field>
                 <div className="grid sm:grid-cols-3 gap-4"><Field label="Price (₹)"><input name="price" value={form.price} onChange={update} required type="number" min="0.01" step="0.01" className="input" /></Field><Field label="Selling unit"><input name="unit" value={form.unit} onChange={update} required maxLength={40} placeholder="kg, bunch, dozen" className="input" /></Field><Field label="Stock quantity"><input name="stock" value={form.stock} onChange={update} required type="number" min="0" step="1" className="input" /></Field></div>
 
