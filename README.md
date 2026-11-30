@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./public/images/readme-banner.jpg" alt="Connecting Families & Farmers — Know Your Food, Know Your Farmer" width="100%" />
+</p>
+
 # Farm Fresh Market — Local Farmer Product Marketplace
 
 A full-stack **Next.js 16 (App Router) + MongoDB** marketplace that connects local farmers directly with customers — featuring role-based workspaces for **Customers**, **Farmers**, and a **Super Admin Console** backed by real MongoDB persistence.
