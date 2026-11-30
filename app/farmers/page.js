@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import PageWrapper from '@/components/PageWrapper';
+import ContactFarmerModal from '@/components/ContactFarmerModal';
 import { useAuth } from '@/context/AuthContext';
 import Icon from '@/components/Icon';
 
@@ -13,6 +14,7 @@ export default function FarmersPage() {
   const [loadError, setLoadError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSpecialty, setSelectedSpecialty] = useState('All');
+  const [contactFarmer, setContactFarmer] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,7 +33,6 @@ export default function FarmersPage() {
     return () => { cancelled = true; };
   }, []);
 
-  // Collect all unique specialties
   const allSpecialties = useMemo(() => {
     const set = new Set();
     farmers.forEach((f) => f.specialties?.forEach((s) => set.add(s)));
@@ -58,25 +59,21 @@ export default function FarmersPage() {
   }, [farmers, searchQuery, selectedSpecialty]);
 
   const totalProducts = farmers.reduce((sum, farmer) => sum + (farmer.totalProducts || 0), 0);
-  const averageRating = farmers.length
-    ? (farmers.reduce((sum, farmer) => sum + (farmer.rating || 0), 0) / farmers.length).toFixed(1)
-    : '0.0';
+  const ratedFarmers = farmers.filter((farmer) => Number(farmer.rating) > 0);
+  const averageRating = ratedFarmers.length
+    ? (ratedFarmers.reduce((sum, farmer) => sum + Number(farmer.rating), 0) / ratedFarmers.length).toFixed(1)
+    : 'New';
 
   return (
     <PageWrapper>
-      {/* Page Header */}
       <section className="listing-hero py-14 sm:py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-end justify-between gap-5">
           <div>
-          <div className="eyebrow text-[#79e87e] mb-5">
-            Direct farm-to-community
-          </div>
-          <h1 className="section-title text-white mb-4">
-            Meet the growers
-          </h1>
-          <p className="text-white/65 text-base sm:text-lg max-w-2xl">
-            Discover farm profiles created by marketplace members.
-          </p>
+            <div className="eyebrow text-[#79e87e] mb-5">Direct farm-to-community</div>
+            <h1 className="section-title text-white mb-4">Meet the growers</h1>
+            <p className="text-white/65 text-base sm:text-lg max-w-2xl">
+              Discover farm profiles created by marketplace members and reach out directly.
+            </p>
           </div>
           {user?.accountType === 'farmer' ? (
             <Link href="/farmers/new" className="btn-primary self-start">Create farm profile</Link>
@@ -89,10 +86,8 @@ export default function FarmersPage() {
       </section>
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Search & Specialty Bar */}
         <div className="filter-panel p-4 sm:p-5 mb-8">
           <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-            {/* Search Input */}
             <div className="relative flex-1">
               <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"><Icon name="search" className="w-4 h-4" /></span>
               <input
@@ -113,7 +108,6 @@ export default function FarmersPage() {
               )}
             </div>
 
-            {/* Specialty Filter */}
             <div className="flex items-center gap-2">
               <span className="text-xs text-gray-500 hidden sm:inline whitespace-nowrap">Specialty:</span>
               <select
@@ -131,7 +125,6 @@ export default function FarmersPage() {
           </div>
         </div>
 
-        {/* Stats Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-10">
           {[
             { value: `${farmers.length}`, label: 'Farm Profiles' },
@@ -146,19 +139,12 @@ export default function FarmersPage() {
           ))}
         </div>
 
-        {/* Results count */}
         <div className="flex items-center justify-between mb-6 text-sm text-gray-500">
           <p>
             Showing <span className="font-bold text-gray-800">{filteredFarmers.length}</span> of{' '}
             <span className="font-semibold text-gray-700">{farmers.length}</span> farmers
-            {selectedSpecialty !== 'All' && (
-              <span className="ml-1 text-green-700 font-medium">specializing in {selectedSpecialty}</span>
-            )}
-            {searchQuery && (
-              <span className="ml-1 text-gray-600">
-                matching &ldquo;{searchQuery}&rdquo;
-              </span>
-            )}
+            {selectedSpecialty !== 'All' && <span className="ml-1 text-green-700 font-medium">specializing in {selectedSpecialty}</span>}
+            {searchQuery && <span className="ml-1 text-gray-600">matching &ldquo;{searchQuery}&rdquo;</span>}
           </p>
 
           {(searchQuery || selectedSpecialty !== 'All') && (
@@ -174,7 +160,6 @@ export default function FarmersPage() {
           )}
         </div>
 
-        {/* Farmers Grid */}
         {loading ? (
           <div className="text-center py-20 text-sm text-gray-500">Loading farmers...</div>
         ) : loadError ? (
@@ -199,20 +184,23 @@ export default function FarmersPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredFarmers.map((farmer) => (
-              <FarmerCard key={farmer.id} farmer={farmer} />
+              <FarmerCard key={farmer.id} farmer={farmer} onContact={() => setContactFarmer(farmer)} />
             ))}
           </div>
         )}
       </section>
+
+      {contactFarmer && (
+        <ContactFarmerModal farmer={contactFarmer} onClose={() => setContactFarmer(null)} />
+      )}
     </PageWrapper>
   );
 }
 
-function FarmerCard({ farmer }) {
+function FarmerCard({ farmer, onContact }) {
   return (
-    <div className="bg-[#fffef8] rounded-[1.75rem] border border-[#155d38]/12 shadow-[0_18px_45px_rgba(9,65,38,.07)] hover:-translate-y-1 hover:shadow-[0_24px_55px_rgba(9,65,38,.13)] p-6 flex flex-col justify-between">
+    <div className="bg-[#fffef8] rounded-[1.75rem] border border-[#155d38]/12 shadow-[0_18px_45px_rgba(9,65,38,.07)] hover:-translate-y-1 hover:shadow-[0_24px_55px_rgba(9,65,38,.13)] p-6 flex flex-col justify-between transition">
       <div>
-        {/* Header */}
         <div className="flex items-start gap-4 mb-4">
           <div className="bg-[#e5f7e8] text-[#155d38] w-14 h-14 rounded-[1.25rem] flex items-center justify-center border border-[#155d38]/10 flex-shrink-0"><Icon name="farmer" className="w-7 h-7" /></div>
           <div className="flex-1 min-w-0">
@@ -229,7 +217,6 @@ function FarmerCard({ farmer }) {
           </div>
         </div>
 
-        {/* Badge */}
         {farmer.badge && (
           <div className="mb-3">
             <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-100 inline-flex items-center gap-1">
@@ -238,12 +225,10 @@ function FarmerCard({ farmer }) {
           </div>
         )}
 
-        {/* Bio */}
         <p className="text-xs sm:text-sm text-gray-600 leading-relaxed mb-4 line-clamp-3">
           {farmer.bio}
         </p>
 
-        {/* Specialties */}
         <div className="flex flex-wrap gap-1.5 mb-4">
           {farmer.specialties.map((s) => (
             <span
@@ -255,7 +240,6 @@ function FarmerCard({ farmer }) {
           ))}
         </div>
 
-        {/* Stats */}
         <div className="grid grid-cols-3 gap-2 mb-4 text-center">
           <div className="bg-gray-50 rounded-xl p-2">
             <p className="font-bold text-gray-800 text-sm">{farmer.totalProducts}</p>
@@ -266,15 +250,24 @@ function FarmerCard({ farmer }) {
             <p className="text-[11px] text-gray-400">Experience</p>
           </div>
           <div className="bg-gray-50 rounded-xl p-2">
-            <p className="font-bold text-yellow-600 text-sm flex items-center justify-center gap-1"><Icon name="star" className="w-4 h-4" />{farmer.rating}</p>
+            <p className="font-bold text-amber-600 text-sm flex items-center justify-center gap-1">
+              <Icon name="star" className={`w-4 h-4 ${farmer.rating > 0 ? 'fill-current' : ''}`} />
+              {farmer.rating > 0 ? Number(farmer.rating).toFixed(1) : 'New'}
+            </p>
             <p className="text-[11px] text-gray-400">Rating</p>
           </div>
         </div>
       </div>
 
-      {/* Action Footer with working Link */}
       <div className="border-t border-gray-100 pt-4 flex items-center justify-between gap-2 mt-auto">
-        <span className="text-xs text-gray-400 truncate flex items-center gap-1" title={farmer.email}><Icon name="mail" className="w-4 h-4 shrink-0" />{farmer.email}</span>
+        <button
+          type="button"
+          onClick={onContact}
+          className="border border-[#155d38]/20 bg-[#e5f7e8] text-[#155d38] hover:bg-[#155d38] hover:text-white text-xs font-bold px-3 py-2 rounded-xl transition whitespace-nowrap flex items-center gap-1"
+        >
+          <Icon name="mail" className="w-3.5 h-3.5" />
+          <span>Contact</span>
+        </button>
         <Link
           href={`/farmers/${farmer.id}`}
           className="bg-green-600 text-white text-xs font-semibold px-3.5 py-2 rounded-xl hover:bg-green-700 transition shadow-xs whitespace-nowrap flex items-center gap-1"

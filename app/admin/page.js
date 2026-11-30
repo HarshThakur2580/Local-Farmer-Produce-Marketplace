@@ -251,7 +251,7 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="relative w-10 h-10 rounded-xl bg-green-50 overflow-hidden border border-gray-100 flex items-center justify-center flex-shrink-0">
                     {p.image ? (
-                      <Image src={p.image} alt={p.name} fill sizes="40px" className="w-full h-full object-cover" />
+                      <Image src={p.image} alt={p.name} fill unoptimized sizes="40px" className="w-full h-full object-cover" />
                     ) : (
                       <Icon name="leaf" className="w-6 h-6 text-green-700" />
                     )}
@@ -311,20 +311,28 @@ export default function AdminDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 font-medium text-gray-700">
-                {recentOrders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-gray-50/70 transition">
-                    <td className="py-3 px-3 font-bold text-gray-900">{ord.id}</td>
-                    <td className="py-3 px-3">{ord.customerName}</td>
-                    <td className="py-3 px-3 text-gray-500">{ord.farmerName}</td>
-                    <td className="py-3 px-3 font-extrabold text-green-700">₹{ord.total.toFixed(2)}</td>
-                    <td className="py-3 px-3">
-                      <Badge status={ord.status} />
-                    </td>
-                    <td className="py-3 px-3">
-                      <Badge status={ord.paymentStatus} />
+                {recentOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-gray-400">
+                      No orders recorded yet.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  recentOrders.map((ord) => (
+                    <tr key={ord.id} className="hover:bg-gray-50/70 transition">
+                      <td className="py-3 px-3 font-bold text-gray-900 font-mono">{ord.id.slice(-8).toUpperCase()}</td>
+                      <td className="py-3 px-3">{ord.customerName}</td>
+                      <td className="py-3 px-3 text-gray-500">{ord.farmerName}</td>
+                      <td className="py-3 px-3 font-extrabold text-green-700">₹{ord.total.toFixed(2)}</td>
+                      <td className="py-3 px-3">
+                        <Badge status={ord.status} />
+                      </td>
+                      <td className="py-3 px-3">
+                        <Badge status={ord.paymentStatus} />
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

@@ -186,7 +186,7 @@ export default function AdminApprovalsPage() {
                         <div className="flex items-center gap-3">
                           <div className="relative w-12 h-12 rounded-2xl bg-green-50 overflow-hidden border border-gray-100 flex items-center justify-center flex-shrink-0">
                             {prod.image ? (
-                              <Image src={prod.image} alt={prod.name} fill sizes="48px" className="w-full h-full object-cover" />
+                              <Image src={prod.image} alt={prod.name} fill unoptimized sizes="48px" className="w-full h-full object-cover" />
                             ) : (
                               <Icon name="leaf" className="w-7 h-7 text-green-700" />
                             )}

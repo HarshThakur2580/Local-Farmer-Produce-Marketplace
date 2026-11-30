@@ -1,26 +1,27 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { initialPlatformSettings } from '@/lib/adminData';
-import { createAuditEntry } from '@/lib/adminAuth';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 
 const AdminContext = createContext(null);
 
 export function AdminProvider({ children }) {
   const { admin, isLoading: adminAuthLoading, logoutAdmin } = useAdminAuth();
-  const adminUser = admin ? {
-    id: 'environment-super-admin',
-    name: admin.name,
-    email: admin.email,
-    role: 'super_admin',
-    department: 'Platform Administration',
-    permissions: ['ALL_ACCESS'],
-  } : null;
+  const adminUser = admin
+    ? {
+        id: 'environment-super-admin',
+        name: admin.name,
+        email: admin.email,
+        role: 'super_admin',
+        department: 'Platform Administration',
+        permissions: ['ALL_ACCESS'],
+      }
+    : null;
   const isAuthenticated = Boolean(admin);
   const [loadedAdminEmail, setLoadedAdminEmail] = useState(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Entities State
   const [customers, setCustomers] = useState([]);
   const [farmers, setFarmers] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -32,31 +33,51 @@ export function AdminProvider({ children }) {
   const [auditLogs, setAuditLogs] = useState([]);
   const [settings, setSettings] = useState(initialPlatformSettings);
 
-  // Load the authoritative marketplace state from MongoDB after admin authentication.
+  const applyAdminPayload = useCallback((data, email) => {
+    setCustomers(data.customers || []);
+    setFarmers(data.farmers || []);
+    setProducts(data.products || []);
+    setCategories(data.categories || []);
+    setOrders(data.orders || []);
+    setPayments(data.payments || []);
+    setReviews(data.reviews || []);
+    setNotifications(data.notifications || []);
+    setAuditLogs(data.auditLogs || []);
+    if (data.settings) {
+      setSettings((prev) => ({ ...prev, ...data.settings }));
+    }
+    if (email) setLoadedAdminEmail(email);
+  }, []);
+
+  const refreshAdminData = useCallback(async () => {
+    if (!admin) return;
+    setIsRefreshing(true);
+    try {
+      const response = await fetch('/api/admin/data', { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to load administrator data.');
+      applyAdminPayload(data, admin.email);
+    } catch (e) {
+      console.error('Admin database load error:', e);
+    } finally {
+      setLoadedAdminEmail(admin.email);
+      setIsRefreshing(false);
+    }
+  }, [admin, applyAdminPayload]);
+
   useEffect(() => {
     if (!admin) return;
     let cancelled = false;
 
     queueMicrotask(async () => {
       if (cancelled) return;
-
       try {
         const response = await fetch('/api/admin/data', { cache: 'no-store' });
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || 'Unable to load administrator data.');
-        if (cancelled) return;
-        setCustomers(data.customers || []);
-        setFarmers(data.farmers || []);
-        setProducts(data.products || []);
-        setCategories(data.categories || []);
-        setOrders(data.orders || []);
-        setPayments(data.payments || []);
-        setReviews(data.reviews || []);
-        setNotifications(data.notifications || []);
-        setAuditLogs(data.auditLogs || []);
+        if (!cancelled) applyAdminPayload(data, admin.email);
       } catch (e) {
         console.error('Admin database load error:', e);
-      } finally {
         if (!cancelled) setLoadedAdminEmail(admin.email);
       }
     });
@@ -64,290 +85,137 @@ export function AdminProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [admin]);
+  }, [admin, applyAdminPayload]);
 
-  // Helper to append audit log
-  const logAction = (action, target, details) => {
-    const entry = createAuditEntry({
-      action,
-      target,
-      details,
-      adminName: adminUser?.name || 'Super Administrator',
-    });
-    setAuditLogs((prev) => [entry, ...prev]);
-    fetch('/api/admin/audit-logs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, target, details }),
-    }).catch((error) => console.error('Audit log persistence failed:', error));
-  };
+  const runAdminAction = useCallback(
+    async (type, payload) => {
+      try {
+        const res = await fetch('/api/admin/actions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, payload }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          console.error(`Admin action ${type} failed:`, data.message);
+          return false;
+        }
+        await refreshAdminData();
+        return true;
+      } catch (error) {
+        console.error(`Admin action ${type} error:`, error);
+        return false;
+      }
+    },
+    [refreshAdminData]
+  );
 
   // ==================== CUSTOMER ACTIONS ====================
   const toggleSuspendCustomer = (customerId, reason = 'Administrative action') => {
-    setCustomers((prev) =>
-      prev.map((c) => {
-        if (c.id === customerId) {
-          const nextStatus = c.status === 'Active' ? 'Suspended' : 'Active';
-          logAction(
-            nextStatus === 'Suspended' ? 'CUSTOMER_SUSPEND' : 'CUSTOMER_REACTIVATE',
-            `Customer: ${c.name} (${c.email})`,
-            nextStatus === 'Suspended' ? `Suspended. Reason: ${reason}` : 'Account reactivated'
-          );
-          return {
-            ...c,
-            status: nextStatus,
-            suspensionReason: nextStatus === 'Suspended' ? reason : undefined,
-          };
-        }
-        return c;
-      })
-    );
+    runAdminAction('TOGGLE_SUSPEND_CUSTOMER', { customerId, reason });
   };
 
   const updateCustomerNotes = (customerId, address) => {
-    setCustomers((prev) =>
-      prev.map((c) => {
-        if (c.id === customerId) {
-          logAction('CUSTOMER_UPDATE', `Customer: ${c.name}`, `Updated address/profile info`);
-          return { ...c, address };
-        }
-        return c;
-      })
-    );
+    runAdminAction('UPDATE_CUSTOMER_ADDRESS', { customerId, address });
   };
 
   // ==================== FARMER ACTIONS ====================
   const approveFarmer = (farmerId) => {
-    setFarmers((prev) =>
-      prev.map((f) => {
-        if (f.id === farmerId) {
-          logAction('FARMER_APPROVE', `Farmer: ${f.name} (${f.farmName})`, 'Application verified and approved.');
-          return { ...f, status: 'Approved', verified: true, badge: 'Verified Farmer' };
-        }
-        return f;
-      })
-    );
+    runAdminAction('APPROVE_FARMER', { farmerId });
   };
 
   const rejectFarmer = (farmerId, reason = 'Document verification failed') => {
-    setFarmers((prev) =>
-      prev.map((f) => {
-        if (f.id === farmerId) {
-          logAction('FARMER_REJECT', `Farmer: ${f.name} (${f.farmName})`, `Rejected. Reason: ${reason}`);
-          return { ...f, status: 'Rejected', rejectionReason: reason };
-        }
-        return f;
-      })
-    );
+    runAdminAction('REJECT_FARMER', { farmerId, reason });
   };
 
   const toggleSuspendFarmer = (farmerId, reason = 'Compliance check required') => {
-    setFarmers((prev) =>
-      prev.map((f) => {
-        if (f.id === farmerId) {
-          const nextStatus = f.status === 'Approved' ? 'Suspended' : 'Approved';
-          logAction(
-            nextStatus === 'Suspended' ? 'FARMER_SUSPEND' : 'FARMER_REACTIVATE',
-            `Farmer: ${f.name} (${f.farmName})`,
-            nextStatus === 'Suspended' ? `Suspension applied. Reason: ${reason}` : 'Account reactivated.'
-          );
-          return {
-            ...f,
-            status: nextStatus,
-            badge: nextStatus === 'Suspended' ? 'Suspended' : 'Verified Farmer',
-            suspensionReason: nextStatus === 'Suspended' ? reason : undefined,
-          };
-        }
-        return f;
-      })
-    );
+    runAdminAction('TOGGLE_SUSPEND_FARMER', { farmerId, reason });
   };
 
   // ==================== PRODUCT ACTIONS ====================
   const approveProduct = (productId) => {
-    setProducts((prev) =>
-      prev.map((p) => {
-        if (p.id === productId) {
-          logAction('PRODUCT_APPROVE', `Product: ${p.name}`, `Approved for sale by farmer ${p.farmerName}`);
-          return { ...p, status: 'Approved' };
-        }
-        return p;
-      })
-    );
+    runAdminAction('APPROVE_PRODUCT', { productId });
   };
 
   const rejectProduct = (productId, reason = 'Quality check failed') => {
-    setProducts((prev) =>
-      prev.map((p) => {
-        if (p.id === productId) {
-          logAction('PRODUCT_REJECT', `Product: ${p.name}`, `Rejected. Reason: ${reason}`);
-          return { ...p, status: 'Rejected', rejectionReason: reason };
-        }
-        return p;
-      })
-    );
+    runAdminAction('REJECT_PRODUCT', { productId, reason });
   };
 
   const updateProductDetails = (productId, updates) => {
-    setProducts((prev) =>
-      prev.map((p) => {
-        if (p.id === productId) {
-          logAction('PRODUCT_UPDATE', `Product: ${p.name}`, `Price: ₹${updates.price}, Stock: ${updates.stock}`);
-          return { ...p, ...updates };
-        }
-        return p;
-      })
-    );
+    runAdminAction('UPDATE_PRODUCT', { productId, ...updates });
   };
 
   const deleteProduct = (productId) => {
-    const target = products.find((p) => p.id === productId);
-    logAction('PRODUCT_DELETE', `Product: ${target?.name || productId}`, 'Removed product listing from platform');
-    setProducts((prev) => prev.filter((p) => p.id !== productId));
+    runAdminAction('DELETE_PRODUCT', { productId });
   };
 
   // ==================== CATEGORY ACTIONS ====================
   const addCategory = (categoryData) => {
-    const newCategory = {
-      id: `cat-${Date.now()}`,
-      name: categoryData.name,
-      slug: categoryData.slug || categoryData.name.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-      description: categoryData.description || 'Agricultural product category.',
-      productsCount: 0,
-      status: 'Active',
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    logAction('CATEGORY_CREATE', `Category: ${newCategory.name}`, `Created new category slug /${newCategory.slug}`);
-    setCategories((prev) => [newCategory, ...prev]);
+    runAdminAction('ADD_CATEGORY', categoryData);
   };
 
   const updateCategory = (categoryId, updates) => {
-    setCategories((prev) =>
-      prev.map((cat) => {
-        if (cat.id === categoryId) {
-          logAction('CATEGORY_UPDATE', `Category: ${cat.name}`, `Updated category details`);
-          return { ...cat, ...updates };
-        }
-        return cat;
-      })
-    );
+    const existing = categories.find((c) => c.id === categoryId);
+    runAdminAction('UPDATE_CATEGORY', {
+      categoryId,
+      previousName: existing?.name || '',
+      ...updates,
+    });
   };
 
   const deleteCategory = (categoryId) => {
-    const target = categories.find((c) => c.id === categoryId);
-    logAction('CATEGORY_DELETE', `Category: ${target?.name || categoryId}`, 'Deleted product category');
-    setCategories((prev) => prev.filter((c) => c.id !== categoryId));
+    const existing = categories.find((c) => c.id === categoryId);
+    runAdminAction('DELETE_CATEGORY', { categoryId, name: existing?.name || '' });
   };
 
   // ==================== ORDER ACTIONS ====================
   const updateOrderStatus = (orderId, newStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id === orderId) {
-          logAction('ORDER_STATUS_UPDATE', `Order: ${o.id}`, `Status updated from ${o.status} to ${newStatus}`);
-          return { ...o, status: newStatus };
-        }
-        return o;
-      })
-    );
+    runAdminAction('UPDATE_ORDER_STATUS', { orderId, newStatus });
   };
 
   const resolveOrderComplaint = (orderId, resolutionNotes) => {
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id === orderId) {
-          logAction('COMPLAINT_RESOLVE', `Order: ${o.id}`, `Complaint marked resolved. Notes: ${resolutionNotes}`);
-          return { ...o, complaintStatus: 'Resolved', complaintNotes: resolutionNotes };
-        }
-        return o;
-      })
-    );
+    runAdminAction('RESOLVE_ORDER_COMPLAINT', { orderId, resolutionNotes });
   };
 
   // ==================== PAYMENT & PAYOUT ACTIONS ====================
+  const resolveOrderIdFromPayment = (paymentIdOrOrderId) => {
+    const match = payments.find((p) => p.id === paymentIdOrOrderId || p.orderId === paymentIdOrOrderId);
+    return match ? match.orderId : paymentIdOrOrderId;
+  };
+
   const processRefund = (paymentId) => {
-    setPayments((prev) =>
-      prev.map((p) => {
-        if (p.id === paymentId) {
-          logAction('PAYMENT_REFUND', `Payment: ${p.id}`, `Refund of ₹${p.grossAmount} processed to ${p.customerName}`);
-          return { ...p, status: 'Refunded', payoutStatus: 'Cancelled' };
-        }
-        return p;
-      })
-    );
-    // Also reflect in matching order
-    const match = payments.find((p) => p.id === paymentId);
-    if (match) {
-      setOrders((prev) =>
-        prev.map((o) => (o.id === match.orderId ? { ...o, paymentStatus: 'Refunded', status: 'Cancelled' } : o))
-      );
-    }
+    const orderId = resolveOrderIdFromPayment(paymentId);
+    runAdminAction('PROCESS_REFUND', { orderId });
   };
 
   const releaseFarmerPayout = (paymentId) => {
-    setPayments((prev) =>
-      prev.map((p) => {
-        if (p.id === paymentId) {
-          logAction('PAYOUT_RELEASE', `Payment: ${p.id}`, `Released ₹${p.netPayout} payout to ${p.farmerName}`);
-          return { ...p, payoutStatus: 'Paid', payoutDate: new Date().toISOString().split('T')[0] };
-        }
-        return p;
-      })
-    );
+    const orderId = resolveOrderIdFromPayment(paymentId);
+    runAdminAction('RELEASE_PAYOUT', { orderId });
   };
 
   const holdFarmerPayout = (paymentId, reason) => {
-    setPayments((prev) =>
-      prev.map((p) => {
-        if (p.id === paymentId) {
-          logAction('PAYOUT_HOLD', `Payment: ${p.id}`, `Payout held. Reason: ${reason}`);
-          return { ...p, payoutStatus: 'On Hold', holdReason: reason };
-        }
-        return p;
-      })
-    );
+    const orderId = resolveOrderIdFromPayment(paymentId);
+    runAdminAction('HOLD_PAYOUT', { orderId, reason });
   };
 
   // ==================== REVIEW MODERATION ====================
   const moderateReview = (reviewId, newStatus) => {
-    setReviews((prev) =>
-      prev.map((r) => {
-        if (r.id === reviewId) {
-          logAction('REVIEW_MODERATE', `Review: ${r.id}`, `Review status set to ${newStatus}`);
-          return { ...r, status: newStatus };
-        }
-        return r;
-      })
-    );
+    runAdminAction('MODERATE_REVIEW', { reviewId, newStatus });
   };
 
   const deleteReview = (reviewId) => {
-    logAction('REVIEW_DELETE', `Review: ${reviewId}`, 'Deleted customer review');
-    setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    runAdminAction('DELETE_REVIEW', { reviewId });
   };
 
   // ==================== NOTIFICATIONS ====================
   const broadcastNotification = ({ title, message, target, type }) => {
-    const newNotif = {
-      id: `notif-${Date.now()}`,
-      title,
-      message,
-      target: target || 'all',
-      type: type || 'announcement',
-      sentAt: new Date().toISOString(),
-      readCount: 0,
-    };
-    logAction('BROADCAST_NOTIFICATION', `Announcement: ${title}`, `Sent to audience: ${target}`);
-    setNotifications((prev) => [newNotif, ...prev]);
+    runAdminAction('BROADCAST_NOTIFICATION', { title, message, target, type });
   };
 
   // ==================== SETTINGS ====================
   const updateSettings = (newSettings) => {
-    setSettings((prev) => {
-      const updated = { ...prev, ...newSettings };
-      logAction('SETTINGS_UPDATE', 'Platform Settings', 'Super Administrator updated platform configurations');
-      return updated;
-    });
+    setSettings((prev) => ({ ...prev, ...newSettings }));
+    runAdminAction('UPDATE_SETTINGS', newSettings);
   };
 
   // Computed summary metrics
@@ -360,13 +228,13 @@ export function AdminProvider({ children }) {
   const totalRevenue = useMemo(() => {
     return payments
       .filter((p) => p.status === 'Completed')
-      .reduce((sum, p) => sum + p.grossAmount, 0);
+      .reduce((sum, p) => sum + Number(p.grossAmount || 0), 0);
   }, [payments]);
 
   const platformEarnings = useMemo(() => {
     return payments
       .filter((p) => p.status === 'Completed')
-      .reduce((sum, p) => sum + p.platformFee, 0);
+      .reduce((sum, p) => sum + Number(p.platformFee || 0), 0);
   }, [payments]);
 
   const openComplaintsCount = useMemo(() => {
@@ -383,6 +251,8 @@ export function AdminProvider({ children }) {
         adminUser,
         isAuthenticated,
         logoutAdmin,
+        refreshAdminData,
+        isRefreshing,
         isLoaded: !adminAuthLoading && (!admin || loadedAdminEmail === admin.email),
         customers,
         toggleSuspendCustomer,

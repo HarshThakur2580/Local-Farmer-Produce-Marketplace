@@ -13,11 +13,35 @@ export function CartProvider({ children }) {
   const { user, isLoading: authLoading } = useAuth();
   const [cartItems, setCartItems] = useState([]);
   const [loadedStorageKey, setLoadedStorageKey] = useState(null);
-  const storageKey = user?.accountType === 'customer' && user?.id
-    ? `${STORAGE_PREFIX}:${user.id}`
-    : null;
+  const [deliveryConfig, setDeliveryConfig] = useState({
+    freeDeliveryThreshold: 199,
+    defaultDeliveryFee: 30,
+    maintenanceMode: false,
+  });
+
+  const storageKey =
+    user?.accountType === 'customer' && user?.id ? `${STORAGE_PREFIX}:${user.id}` : null;
   const expectedStorageKey = storageKey || LOGGED_OUT_KEY;
   const isLoaded = !authLoading && loadedStorageKey === expectedStorageKey;
+
+  // Load live delivery thresholds and maintenance status from platform settings
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/announcements', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled || !data?.settings) return;
+        setDeliveryConfig({
+          freeDeliveryThreshold: Number(data.settings.freeDeliveryThreshold ?? 199),
+          defaultDeliveryFee: Number(data.settings.defaultDeliveryFee ?? 30),
+          maintenanceMode: Boolean(data.settings.maintenanceMode),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Load only the signed-in customer's cart. Guests and farmers have no cart.
   useEffect(() => {
@@ -29,7 +53,6 @@ export function CartProvider({ children }) {
       if (cancelled) return;
 
       try {
-        // Remove the former shared cart so it can never appear for another user.
         localStorage.removeItem(LEGACY_STORAGE_KEY);
 
         if (!storageKey) {
@@ -66,16 +89,20 @@ export function CartProvider({ children }) {
     }
   }, [cartItems, isLoaded, storageKey]);
 
-  // Add product to cart
   const addToCart = (product, qty = 1) => {
     if (!isLoaded || !storageKey) return;
+    const maxStock = Number.isFinite(product.stock) ? product.stock : Infinity;
+    if (maxStock <= 0) return;
+
     setCartItems((prev) => {
       const existingIndex = prev.findIndex((item) => item.id === product.id);
       if (existingIndex > -1) {
         const updated = [...prev];
+        const nextQty = Math.min(maxStock, updated[existingIndex].quantity + qty);
         updated[existingIndex] = {
           ...updated[existingIndex],
-          quantity: updated[existingIndex].quantity + qty,
+          stock: Number.isFinite(product.stock) ? product.stock : updated[existingIndex].stock,
+          quantity: nextQty,
         };
         return updated;
       }
@@ -91,23 +118,24 @@ export function CartProvider({ children }) {
           location: product.location,
           isOrganic: product.isOrganic,
           image: product.image,
-          quantity: qty,
+          stock: Number.isFinite(product.stock) ? product.stock : undefined,
+          quantity: Math.min(maxStock, qty),
         },
       ];
     });
   };
 
-  // Increase quantity by 1
   const increaseQuantity = (productId) => {
     if (!isLoaded || !storageKey) return;
     setCartItems((prev) =>
-      prev.map((item) =>
-        item.id === productId ? { ...item, quantity: item.quantity + 1 } : item
-      )
+      prev.map((item) => {
+        if (item.id !== productId) return item;
+        const maxStock = Number.isFinite(item.stock) ? item.stock : Infinity;
+        return { ...item, quantity: Math.min(maxStock, item.quantity + 1) };
+      })
     );
   };
 
-  // Decrease quantity by 1 (removes if reaches 0)
   const decreaseQuantity = (productId) => {
     if (!isLoaded || !storageKey) return;
     setCartItems((prev) =>
@@ -119,7 +147,6 @@ export function CartProvider({ children }) {
     );
   };
 
-  // Set explicit quantity
   const updateQuantity = (productId, newQty) => {
     if (!isLoaded || !storageKey) return;
     if (newQty <= 0) {
@@ -127,31 +154,31 @@ export function CartProvider({ children }) {
       return;
     }
     setCartItems((prev) =>
-      prev.map((item) =>
-        item.id === productId ? { ...item, quantity: newQty } : item
-      )
+      prev.map((item) => {
+        if (item.id !== productId) return item;
+        const maxStock = Number.isFinite(item.stock) ? item.stock : Infinity;
+        return { ...item, quantity: Math.min(maxStock, newQty) };
+      })
     );
   };
 
-  // Remove single product completely
   const removeFromCart = (productId) => {
     if (!isLoaded || !storageKey) return;
     setCartItems((prev) => prev.filter((item) => item.id !== productId));
   };
 
-  // Clear entire cart
   const clearCart = () => {
     if (!isLoaded || !storageKey) return;
     setCartItems([]);
   };
 
-  // Computed values
   const visibleCartItems = isLoaded && storageKey ? cartItems : [];
   const cartCount = visibleCartItems.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = visibleCartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const freeDeliveryThreshold = 199;
-  const standardDeliveryFee = 30;
-  const deliveryFee = subtotal === 0 ? 0 : subtotal >= freeDeliveryThreshold ? 0 : standardDeliveryFee;
+  const freeDeliveryThreshold = deliveryConfig.freeDeliveryThreshold;
+  const standardDeliveryFee = deliveryConfig.defaultDeliveryFee;
+  const deliveryFee =
+    subtotal === 0 ? 0 : subtotal >= freeDeliveryThreshold ? 0 : standardDeliveryFee;
   const total = subtotal + deliveryFee;
 
   return (
@@ -169,6 +196,7 @@ export function CartProvider({ children }) {
         freeDeliveryThreshold,
         deliveryFee,
         total,
+        maintenanceMode: deliveryConfig.maintenanceMode,
         isLoaded,
       }}
     >

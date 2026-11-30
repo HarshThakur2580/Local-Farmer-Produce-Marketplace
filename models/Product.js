@@ -16,7 +16,8 @@ const ProductSchema = new mongoose.Schema(
     isOrganic: { type: Boolean, default: false },
     rating: { type: Number, min: 0, max: 5, default: 0 },
     reviews: { type: Number, min: 0, default: 0 },
-    status: { type: String, enum: ['active', 'inactive'], default: 'active', index: true },
+    status: { type: String, enum: ['active', 'inactive', 'pending', 'rejected'], default: 'active', index: true },
+    rejectionReason: { type: String, trim: true, default: '' },
   },
   { timestamps: true }
 );

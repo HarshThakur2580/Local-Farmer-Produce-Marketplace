@@ -8,23 +8,25 @@ import StatCard from '@/components/admin/StatCard';
 import Icon from '@/components/Icon';
 
 export default function AdminPaymentsPage() {
-  const { payments, totalRevenue, platformEarnings, processRefund, releaseFarmerPayout, holdFarmerPayout } = useAdmin();
+  const { payments, settings, totalRevenue, platformEarnings, processRefund, releaseFarmerPayout, holdFarmerPayout } = useAdmin();
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'payouts' | 'refunds'
   const [searchQuery, setSearchQuery] = useState('');
   const [refundDialogPayment, setRefundDialogPayment] = useState(null);
   const [holdDialogPayment, setHoldDialogPayment] = useState(null);
   const [holdReason, setHoldReason] = useState('Quality dispute verification pending');
 
+  const commissionRate = Number(settings?.platformCommissionRate ?? 10);
+
   const pendingPayoutsTotal = useMemo(() => {
     return payments
       .filter((p) => p.payoutStatus === 'Scheduled' || p.payoutStatus === 'On Hold')
-      .reduce((sum, p) => sum + p.netPayout, 0);
+      .reduce((sum, p) => sum + Number(p.netPayout || 0), 0);
   }, [payments]);
 
   const totalRefunded = useMemo(() => {
     return payments
       .filter((p) => p.status === 'Refunded')
-      .reduce((sum, p) => sum + p.grossAmount, 0);
+      .reduce((sum, p) => sum + Number(p.grossAmount || 0), 0);
   }, [payments]);
 
   const filteredPayments = useMemo(() => {
@@ -47,16 +49,44 @@ export default function AdminPaymentsPage() {
 
   const handleConfirmRefund = () => {
     if (refundDialogPayment) {
-      processRefund(refundDialogPayment.id);
+      processRefund(refundDialogPayment.orderId || refundDialogPayment.id);
       setRefundDialogPayment(null);
     }
   };
 
   const handleConfirmHold = () => {
     if (holdDialogPayment) {
-      holdFarmerPayout(holdDialogPayment.id, holdReason);
+      holdFarmerPayout(holdDialogPayment.orderId || holdDialogPayment.id, holdReason);
       setHoldDialogPayment(null);
     }
+  };
+
+  const handleExportCsv = () => {
+    const rows = [
+      ['Transaction ID', 'Order ID', 'Customer', 'Farmer', 'Gross Amount', 'Platform Fee', 'Net Payout', 'Payment Status', 'Payout Status', 'Date'],
+      ...filteredPayments.map((p) => [
+        p.id,
+        p.orderId,
+        `"${(p.customerName || '').replace(/"/g, '""')}"`,
+        `"${(p.farmerName || '').replace(/"/g, '""')}"`,
+        Number(p.grossAmount || 0).toFixed(2),
+        Number(p.platformFee || 0).toFixed(2),
+        Number(p.netPayout || 0).toFixed(2),
+        p.status,
+        p.payoutStatus,
+        p.createdAt ? new Date(p.createdAt).toISOString() : '',
+      ]),
+    ];
+    const csv = rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'farm-fresh-payments-ledger.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -73,7 +103,7 @@ export default function AdminPaymentsPage() {
         </div>
 
         <button
-          onClick={() => alert('Financial reconciliation report (CSV) exported.')}
+          onClick={handleExportCsv}
           className="self-start sm:self-auto bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition shadow-xs flex items-center gap-1.5"
         >
           Export ledger (CSV)
@@ -89,7 +119,7 @@ export default function AdminPaymentsPage() {
           subtitle="processed volume"
         />
         <StatCard
-          title="Platform Fees (10%)"
+          title={`Platform Fees (${commissionRate}%)`}
           value={`₹${platformEarnings.toFixed(2)}`}
           icon="chart"
           subtitle="marketplace revenue"
@@ -173,47 +203,32 @@ export default function AdminPaymentsPage() {
                 filteredPayments.map((p) => (
                   <tr key={p.id} className="hover:bg-gray-50/60 transition">
                     <td className="py-3 px-4 font-mono font-bold text-gray-900">{p.id}</td>
-
-                    <td className="py-3 px-4 font-mono text-green-700 font-semibold">{p.orderId}</td>
-
+                    <td className="py-3 px-4 font-mono text-green-700 font-semibold">{p.orderId.slice(-8).toUpperCase()}</td>
                     <td className="py-3 px-4 font-medium">{p.customerName}</td>
-
                     <td className="py-3 px-4 font-bold text-gray-800">{p.farmerName}</td>
-
-                    <td className="py-3 px-4 font-bold text-gray-900">₹{p.grossAmount.toFixed(2)}</td>
-
-                    <td className="py-3 px-4 text-emerald-700 font-semibold">
-                      ₹{p.platformFee.toFixed(2)}
-                    </td>
-
-                    <td className="py-3 px-4 font-extrabold text-green-700">
-                      ₹{p.netPayout.toFixed(2)}
-                    </td>
-
-                    <td className="py-3 px-4">
-                      <Badge status={p.status} />
-                    </td>
-
+                    <td className="py-3 px-4 font-bold text-gray-900">₹{Number(p.grossAmount).toFixed(2)}</td>
+                    <td className="py-3 px-4 text-emerald-700 font-semibold">₹{Number(p.platformFee).toFixed(2)}</td>
+                    <td className="py-3 px-4 font-extrabold text-green-700">₹{Number(p.netPayout).toFixed(2)}</td>
+                    <td className="py-3 px-4"><Badge status={p.status} /></td>
                     <td className="py-3 px-4">
                       <Badge status={p.payoutStatus} />
+                      {p.payoutDate && <p className="text-[10px] text-gray-400 mt-0.5">Paid {p.payoutDate}</p>}
                       {p.holdReason && (
                         <p className="text-[10px] text-purple-700 mt-0.5 line-clamp-1" title={p.holdReason}>
                           {p.holdReason}
                         </p>
                       )}
                     </td>
-
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5 flex-wrap">
                         {p.status === 'Completed' && p.payoutStatus !== 'Paid' && (
                           <button
-                            onClick={() => releaseFarmerPayout(p.id)}
+                            onClick={() => releaseFarmerPayout(p.orderId || p.id)}
                             className="px-2.5 py-1 text-xs font-bold bg-green-600 hover:bg-green-700 text-white rounded-lg transition"
                           >
                             Release Payout
                           </button>
                         )}
-
                         {p.status === 'Completed' && p.payoutStatus === 'Scheduled' && (
                           <button
                             onClick={() => setHoldDialogPayment(p)}
@@ -222,7 +237,6 @@ export default function AdminPaymentsPage() {
                             Hold
                           </button>
                         )}
-
                         {p.status === 'Completed' && (
                           <button
                             onClick={() => setRefundDialogPayment(p)}
@@ -244,8 +258,8 @@ export default function AdminPaymentsPage() {
       {/* Process Refund Dialog */}
       <ConfirmDialog
         isOpen={Boolean(refundDialogPayment)}
-        title={`Process Refund of ₹${refundDialogPayment?.grossAmount.toFixed(2)}?`}
-        message={`Are you sure you want to issue a full refund to ${refundDialogPayment?.customerName} for order ${refundDialogPayment?.orderId}? This will cancel the associated farmer payout to ${refundDialogPayment?.farmerName}.`}
+        title={`Process Refund of ₹${refundDialogPayment?.grossAmount?.toFixed(2)}?`}
+        message={`Are you sure you want to issue a full refund to ${refundDialogPayment?.customerName} for order ${refundDialogPayment?.orderId}? This will cancel the associated farmer payout to ${refundDialogPayment?.farmerName} and restore product stock.`}
         confirmLabel="Confirm Full Refund"
         confirmVariant="danger"
         onConfirm={handleConfirmRefund}
@@ -263,9 +277,7 @@ export default function AdminPaymentsPage() {
         onCancel={() => setHoldDialogPayment(null)}
       >
         <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">
-            Reason for Hold
-          </label>
+          <label className="block text-xs font-semibold text-gray-700 mb-1">Reason for Hold</label>
           <input
             type="text"
             required

@@ -18,15 +18,28 @@ export default function CartPage() {
     clearCart,
     cartCount,
     subtotal,
+    freeDeliveryThreshold,
     deliveryFee,
     total,
+    maintenanceMode,
     isLoaded,
   } = useCart();
 
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
   const [placedOrder, setPlacedOrder] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [deliverySlot, setDeliverySlot] = useState('Tomorrow Morning (7AM - 10AM)');
 
-  // If still hydrating from localStorage
+  const openCheckoutModal = () => {
+    setDeliveryAddress((prev) => prev || user?.location || '');
+    setContactPhone((prev) => prev || user?.phone || '');
+    setCheckoutError('');
+    setCheckoutModalOpen(true);
+  };
+
   if (!isLoaded || authLoading) {
     return (
       <PageWrapper>
@@ -45,9 +58,13 @@ export default function CartPage() {
       <PageWrapper>
         <div className="min-h-[65vh] flex items-center justify-center px-4">
           <div className="soft-panel max-w-lg text-center p-8 sm:p-10">
-            <div className="mx-auto mb-4 grid w-16 h-16 place-items-center rounded-full bg-[#e5f7e8] text-[#155d38]"><Icon name="cart" className="w-8 h-8" /></div>
+            <div className="mx-auto mb-4 grid w-16 h-16 place-items-center rounded-full bg-[#e5f7e8] text-[#155d38]">
+              <Icon name="cart" className="w-8 h-8" />
+            </div>
             <h1 className="text-2xl font-extrabold text-gray-900">Sign in to view your cart</h1>
-            <p className="text-sm text-gray-500 mt-2 mb-6">Shopping carts are saved separately for each customer account.</p>
+            <p className="text-sm text-gray-500 mt-2 mb-6">
+              Shopping carts are saved separately for each customer account.
+            </p>
             <Link href="/login" className="btn-primary">Sign in</Link>
           </div>
         </div>
@@ -60,9 +77,13 @@ export default function CartPage() {
       <PageWrapper>
         <div className="min-h-[65vh] flex items-center justify-center px-4">
           <div className="soft-panel max-w-lg text-center p-8 sm:p-10">
-            <div className="mx-auto mb-4 grid w-16 h-16 place-items-center rounded-full bg-[#e5f7e8] text-[#155d38]"><Icon name="farmer" className="w-8 h-8" /></div>
+            <div className="mx-auto mb-4 grid w-16 h-16 place-items-center rounded-full bg-[#e5f7e8] text-[#155d38]">
+              <Icon name="farmer" className="w-8 h-8" />
+            </div>
             <h1 className="text-2xl font-extrabold text-gray-900">Farmer Selling Workspace</h1>
-            <p className="text-sm text-gray-500 mt-2 mb-6">Farmer accounts manage farm profiles and product listings. Shopping carts are available to customer accounts.</p>
+            <p className="text-sm text-gray-500 mt-2 mb-6">
+              Farmer accounts manage farm profiles and product listings. Shopping carts are available to customer accounts.
+            </p>
             <div className="grid sm:grid-cols-2 gap-3">
               <Link href="/products/new" className="btn-primary">Add product</Link>
               <Link href="/farmers/new" className="btn-secondary text-[#155d38]">Farm profile</Link>
@@ -73,40 +94,40 @@ export default function CartPage() {
     );
   }
 
-  const freeDeliveryThreshold = 199;
   const amountToFreeDelivery = freeDeliveryThreshold - subtotal;
 
   const handleCheckoutSubmit = async (e) => {
-  e.preventDefault();
-  try {
-    const response = await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        items: cartItems.map((item) => ({
-          productId: item.id,
-          quantity: item.quantity,
-        })),
-        total,
-      }),
-    });
-    if (!response.ok) {
-      const err = await response.json();
-      alert('Order failed: ' + (err.message || 'Unknown error'));
-      return;
-    }
-    const data = await response.json();
-    setPlacedOrder({ id: data.order.id, total: data.order.total });
-    // Clear cart after short delay to show confirmation UI
-    setTimeout(() => {
+    e.preventDefault();
+    setSubmitting(true);
+    setCheckoutError('');
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: cartItems.map((item) => ({
+            productId: item.id,
+            quantity: item.quantity,
+          })),
+          deliveryAddress: deliveryAddress.trim(),
+          contactPhone: contactPhone.trim(),
+          deliverySlot,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setCheckoutError(data.message || 'Unable to place your order.');
+        return;
+      }
+      setPlacedOrder(data.order);
       clearCart();
-    }, 500);
-  } catch (err) {
-    console.error('Checkout error:', err);
-    alert('Failed to place order.');
-  }
-};
-
+    } catch (err) {
+      console.error('Checkout error:', err);
+      setCheckoutError('Network error while placing your order. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <PageWrapper>
@@ -121,9 +142,7 @@ export default function CartPage() {
               <span>/</span>
               <span className="text-white/50 font-normal">Cart</span>
             </div>
-            <h1 className="section-title text-white">
-              Your shopping cart
-            </h1>
+            <h1 className="section-title text-white">Your shopping cart</h1>
             <p className="text-white/60 text-base mt-3">
               {cartCount > 0
                 ? `You have ${cartCount} ${cartCount === 1 ? 'item' : 'items'} in your cart.`
@@ -132,10 +151,7 @@ export default function CartPage() {
           </div>
 
           {cartItems.length > 0 && (
-            <Link
-              href="/products"
-              className="btn-secondary self-start sm:self-auto"
-            >
+            <Link href="/products" className="btn-secondary self-start sm:self-auto">
               ← Continue Shopping
             </Link>
           )}
@@ -145,63 +161,48 @@ export default function CartPage() {
       {/* Main Cart Content */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         {cartItems.length === 0 ? (
-          /* Empty Cart State */
           <div className="soft-panel max-w-lg mx-auto text-center py-16 px-6">
-            <div className="w-24 h-24 bg-green-50 rounded-full flex items-center justify-center text-[#155d38] mx-auto mb-6"><Icon name="cart" className="w-10 h-10" /></div>
+            <div className="w-24 h-24 bg-green-50 rounded-full flex items-center justify-center text-[#155d38] mx-auto mb-6">
+              <Icon name="cart" className="w-10 h-10" />
+            </div>
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Your Cart is Empty</h2>
             <p className="text-gray-500 text-sm leading-relaxed mb-8 max-w-sm mx-auto">
               Looks like you haven&apos;t added any farm fresh products yet. Connect directly with local farmers today!
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Link
-                href="/products"
-                className="btn-primary"
-              >
-                Browse Fresh Products
-              </Link>
-              <Link
-                href="/farmers"
-                className="btn-secondary text-[#155d38]"
-              >
-                Meet Our Farmers
-              </Link>
+              <Link href="/products" className="btn-primary">Browse Fresh Products</Link>
+              <Link href="/farmers" className="btn-secondary text-[#155d38]">Meet Our Farmers</Link>
             </div>
           </div>
         ) : (
-          /* Cart with Items */
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-            {/* Products List (2 Columns on Large Screens) */}
+            {/* Products List */}
             <div className="lg:col-span-2 space-y-4">
-              {/* Delivery Goal Banner */}
               <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 text-xs sm:text-sm text-emerald-800 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Icon name="truck" className="w-5 h-5 shrink-0" />
                   {amountToFreeDelivery > 0 ? (
                     <span>
-                      Add <strong>₹{amountToFreeDelivery.toFixed(2)}</strong> more to unlock <strong>FREE Delivery</strong>!
+                      Add <strong>₹{amountToFreeDelivery.toFixed(2)}</strong> more to unlock{' '}
+                      <strong>FREE Delivery</strong>!
                     </span>
                   ) : (
-                    <span className="font-semibold text-emerald-900">
-                      You qualify for free delivery.
-                    </span>
+                    <span className="font-semibold text-emerald-900">You qualify for free delivery.</span>
                   )}
                 </div>
                 <div className="w-24 bg-emerald-200 rounded-full h-2 overflow-hidden hidden sm:block">
                   <div
                     className="bg-emerald-600 h-full rounded-full transition-all duration-300"
                     style={{
-                      width: `${Math.min(100, (subtotal / freeDeliveryThreshold) * 100)}%`,
+                      width: `${freeDeliveryThreshold > 0 ? Math.min(100, (subtotal / freeDeliveryThreshold) * 100) : 100}%`,
                     }}
                   />
                 </div>
               </div>
 
-              {/* Items Card */}
               <div className="soft-panel overflow-hidden">
                 <div className="p-4 sm:p-6 border-b border-gray-100 flex items-center justify-between">
-                  <h2 className="font-bold text-gray-900 text-base">
-                    Order Items ({cartItems.length})
-                  </h2>
+                  <h2 className="font-bold text-gray-900 text-base">Order Items ({cartItems.length})</h2>
                   <button
                     onClick={() => {
                       if (confirm('Are you sure you want to clear your cart?')) {
@@ -217,12 +218,12 @@ export default function CartPage() {
                 <div className="divide-y divide-gray-100">
                   {cartItems.map((item) => {
                     const itemTotal = item.price * item.quantity;
+                    const atMaxStock = Number.isFinite(item.stock) && item.quantity >= item.stock;
                     return (
                       <div
                         key={item.id}
                         className="p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:bg-gray-50/50 transition"
                       >
-                        {/* Product Info */}
                         <div className="flex items-center gap-4 min-w-0 flex-1">
                           <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 border border-gray-100 flex items-center justify-center">
                             {item.image ? (
@@ -230,19 +231,23 @@ export default function CartPage() {
                                 src={item.image}
                                 alt={item.name}
                                 fill
+                                unoptimized
                                 sizes="64px"
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <div className="w-full h-full bg-gradient-to-br from-green-50 to-emerald-100 flex items-center justify-center text-[#155d38]"><Icon name="leaf" className="w-8 h-8" /></div>
+                              <div className="w-full h-full bg-gradient-to-br from-green-50 to-emerald-100 flex items-center justify-center text-[#155d38]">
+                                <Icon name="leaf" className="w-8 h-8" />
+                              </div>
                             )}
                           </div>
                           <div className="min-w-0">
-                            <h3 className="font-bold text-gray-900 text-sm sm:text-base truncate">
-                              {item.name}
-                            </h3>
+                            <h3 className="font-bold text-gray-900 text-sm sm:text-base truncate">{item.name}</h3>
                             <p className="text-xs text-gray-500 flex items-center gap-2 mt-0.5">
-                              <span className="inline-flex items-center gap-1"><Icon name="farmer" className="w-3.5 h-3.5" />{item.farmerName}</span>
+                              <span className="inline-flex items-center gap-1">
+                                <Icon name="farmer" className="w-3.5 h-3.5" />
+                                {item.farmerName}
+                              </span>
                               {item.isOrganic && (
                                 <span className="text-[10px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium">
                                   Organic
@@ -252,13 +257,14 @@ export default function CartPage() {
                             <p className="text-xs font-semibold text-green-700 mt-1">
                               ₹{item.price.toFixed(2)}{' '}
                               <span className="text-gray-400 font-normal">/ {item.unit}</span>
+                              {Number.isFinite(item.stock) && (
+                                <span className="text-[11px] text-gray-400 ml-2">({item.stock} in stock)</span>
+                              )}
                             </p>
                           </div>
                         </div>
 
-                        {/* Quantity Controls & Line Total */}
                         <div className="flex items-center justify-between sm:justify-end gap-6 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-0 border-gray-100">
-                          {/* Quantity Picker */}
                           <div className="flex items-center border border-gray-200 rounded-lg bg-gray-50 p-0.5">
                             <button
                               onClick={() => decreaseQuantity(item.id)}
@@ -267,27 +273,22 @@ export default function CartPage() {
                             >
                               -
                             </button>
-                            <span className="w-10 text-center font-bold text-sm text-gray-800">
-                              {item.quantity}
-                            </span>
+                            <span className="w-10 text-center font-bold text-sm text-gray-800">{item.quantity}</span>
                             <button
                               onClick={() => increaseQuantity(item.id)}
-                              className="w-8 h-8 rounded-md bg-white text-gray-600 font-bold hover:bg-gray-100 transition flex items-center justify-center shadow-xs"
+                              disabled={atMaxStock}
+                              className="w-8 h-8 rounded-md bg-white text-gray-600 font-bold hover:bg-gray-100 disabled:opacity-40 transition flex items-center justify-center shadow-xs"
                               aria-label="Increase quantity"
                             >
                               +
                             </button>
                           </div>
 
-                          {/* Line Total */}
                           <div className="text-right min-w-[70px]">
-                            <p className="font-extrabold text-gray-900 text-sm sm:text-base">
-                              ₹{itemTotal.toFixed(2)}
-                            </p>
+                            <p className="font-extrabold text-gray-900 text-sm sm:text-base">₹{itemTotal.toFixed(2)}</p>
                             <p className="text-[11px] text-gray-400">Total</p>
                           </div>
 
-                          {/* Delete Item */}
                           <button
                             onClick={() => removeFromCart(item.id)}
                             className="p-1.5 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition"
@@ -311,7 +312,7 @@ export default function CartPage() {
               </div>
             </div>
 
-            {/* Order Summary (1 Column) */}
+            {/* Order Summary */}
             <div className="soft-panel p-6 sticky top-28">
               <h2 className="font-extrabold text-gray-900 text-lg mb-4 pb-3 border-b border-gray-100">
                 Order Summary
@@ -324,15 +325,7 @@ export default function CartPage() {
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-1">
-                    <span>Delivery Fee</span>
-                    <span
-                      className="text-[10px] text-gray-400 cursor-pointer"
-                      title="Free delivery on orders ₹199 and above across Jalandhar, Phagwara, Law Gate & Green Valley"
-                    >
-                      ℹ️
-                    </span>
-                  </div>
+                  <span>Delivery Fee</span>
                   <span>
                     {deliveryFee === 0 ? (
                       <span className="text-emerald-600 font-semibold uppercase text-xs">FREE</span>
@@ -356,15 +349,15 @@ export default function CartPage() {
                 </div>
               </div>
 
-              {/* Checkout Button */}
               <button
-                onClick={() => setCheckoutModalOpen(true)}
-                className="btn-primary w-full"
+                onClick={openCheckoutModal}
+                disabled={maintenanceMode}
+                className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Icon name="lock" className="w-4 h-4" /> Proceed to checkout
+                <Icon name="lock" className="w-4 h-4" />{' '}
+                {maintenanceMode ? 'Checkout paused (Maintenance)' : 'Proceed to checkout'}
               </button>
 
-              {/* Guarantees */}
               <div className="mt-6 pt-6 border-t border-gray-100 space-y-2.5 text-xs text-gray-500">
                 <div className="flex items-center gap-2">
                   <Icon name="check" className="w-4 h-4 text-green-600" />
@@ -376,7 +369,7 @@ export default function CartPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Icon name="check" className="w-4 h-4 text-green-600" />
-                  <span>Safe & secure mock checkout flow</span>
+                  <span>Live MongoDB order tracking & instant stock updates</span>
                 </div>
               </div>
             </div>
@@ -384,9 +377,9 @@ export default function CartPage() {
         )}
       </section>
 
-      {/* Mock Checkout Modal */}
+      {/* Checkout Modal */}
       {checkoutModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
           <div className="auth-card max-w-md w-full p-6 sm:p-8 relative">
             <button
               onClick={() => {
@@ -401,69 +394,92 @@ export default function CartPage() {
 
             {placedOrder ? (
               <div className="text-center py-4">
-                <div className="mx-auto mb-4 grid w-16 h-16 place-items-center rounded-full bg-[#e5f7e8] text-[#155d38]"><Icon name="sparkles" className="w-8 h-8" /></div>
+                <div className="mx-auto mb-4 grid w-16 h-16 place-items-center rounded-full bg-[#e5f7e8] text-[#155d38]">
+                  <Icon name="sparkles" className="w-8 h-8" />
+                </div>
                 <h3 className="text-2xl font-extrabold text-gray-900 mb-2">Order Confirmed!</h3>
                 <p className="text-gray-600 text-sm mb-4">
-                  Thank you for supporting local farmers! Your fresh product order has been placed successfully in simulation mode.
+                  Thank you for supporting local farmers! Your order has been saved and product stock has been updated.
                 </p>
-                <div className="bg-green-50 p-4 rounded-xl text-xs text-green-800 mb-6 text-left space-y-1">
+                <div className="bg-green-50 p-4 rounded-xl text-xs text-green-800 mb-6 text-left space-y-1.5">
                   <p><strong>Order ID:</strong> #{placedOrder.id}</p>
-                  <p><strong>Total Amount:</strong> ₹{placedOrder.total.toFixed(2)}</p>
-                  <p><strong>Payment Status:</strong> Paid (Cash on Delivery / Simulation)</p>
-                  <p className="text-gray-500 pt-1 text-[11px]">
-                    * Note: Frontend preview. Database and payment gateways will be wired in upcoming stages.
-                  </p>
+                  <p><strong>Delivery Address:</strong> {placedOrder.deliveryAddress}</p>
+                  <p><strong>Delivery Slot:</strong> {placedOrder.deliverySlot}</p>
+                  <p><strong>Total Amount:</strong> ₹{Number(placedOrder.total).toFixed(2)}</p>
+                  <p><strong>Payment Method:</strong> {placedOrder.paymentMethod || 'Cash on Delivery (COD)'}</p>
                 </div>
-                <button
-                  onClick={() => {
-                    setCheckoutModalOpen(false);
-                    setPlacedOrder(null);
-                  }}
-                  className="w-full bg-green-600 text-white font-bold py-3 rounded-xl hover:bg-green-700 transition"
-                >
-                  Back to Marketplace
-                </button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Link
+                    href="/"
+                    onClick={() => {
+                      setCheckoutModalOpen(false);
+                      setPlacedOrder(null);
+                    }}
+                    className="py-3 rounded-xl border border-green-200 text-green-800 font-bold text-xs hover:bg-green-50 transition"
+                  >
+                    Track My Orders
+                  </Link>
+                  <button
+                    onClick={() => {
+                      setCheckoutModalOpen(false);
+                      setPlacedOrder(null);
+                    }}
+                    className="bg-green-600 text-white font-bold py-3 rounded-xl hover:bg-green-700 text-xs transition"
+                  >
+                    Continue Shopping
+                  </button>
+                </div>
               </div>
             ) : (
               <div>
                 <div className="flex items-center gap-2 mb-4">
                   <Icon name="package" className="w-6 h-6 text-[#155d38]" />
-                  <h3 className="text-xl font-bold text-gray-900">Checkout Preview</h3>
+                  <h3 className="text-xl font-bold text-gray-900">Complete Your Order</h3>
                 </div>
-                <p className="text-xs text-gray-500 mb-6">
-                  Confirm your delivery address for your fresh farm product order.
+                <p className="text-xs text-gray-500 mb-5">
+                  Confirm your delivery details for your fresh farm product order.
                 </p>
+
+                {checkoutError && (
+                  <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+                    {checkoutError}
+                  </div>
+                )}
 
                 <form onSubmit={handleCheckoutSubmit} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      Delivery Address
-                    </label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Delivery Address *</label>
                     <input
                       type="text"
                       required
-                      defaultValue="42 Green Meadow Lane, Bengaluru"
+                      minLength={5}
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder="House no, Street, Locality, City"
                       className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-green-500 focus:outline-none"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">
-                        Contact Phone
-                      </label>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">Contact Phone *</label>
                       <input
                         type="tel"
                         required
-                        defaultValue="+91 98765 43210"
+                        minLength={8}
+                        value={contactPhone}
+                        onChange={(e) => setContactPhone(e.target.value)}
+                        placeholder="+91 98765 43210"
                         className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-green-500 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">
-                        Delivery Slot
-                      </label>
-                      <select className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-green-500 focus:outline-none bg-white">
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">Delivery Slot</label>
+                      <select
+                        value={deliverySlot}
+                        onChange={(e) => setDeliverySlot(e.target.value)}
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-green-500 focus:outline-none bg-white"
+                      >
                         <option>Tomorrow Morning (7AM - 10AM)</option>
                         <option>Tomorrow Evening (4PM - 7PM)</option>
                       </select>
@@ -483,9 +499,10 @@ export default function CartPage() {
 
                   <button
                     type="submit"
-                    className="w-full bg-green-600 text-white font-bold py-3.5 rounded-xl hover:bg-green-700 transition text-sm shadow-md mt-2"
+                    disabled={submitting}
+                    className="w-full bg-green-600 text-white font-bold py-3.5 rounded-xl hover:bg-green-700 disabled:opacity-60 transition text-sm shadow-md mt-2"
                   >
-                    Confirm & Place Order (₹{total.toFixed(2)})
+                    {submitting ? 'Placing Order…' : `Confirm & Place Order (₹${total.toFixed(2)})`}
                   </button>
                 </form>
               </div>

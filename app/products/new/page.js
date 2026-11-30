@@ -24,64 +24,64 @@ export default function NewProductPage() {
   const { user, isLoading } = useAuth();
   const [form, setForm] = useState(initialForm);
   const [imageMode, setImageMode] = useState('upload'); // 'upload' | 'url'
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadNote, setUploadNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [approvalNotice, setApprovalNotice] = useState('');
 
   const update = (event) => {
     const { name, value, type, checked } = event.target;
     setForm((current) => ({ ...current, [name]: type === 'checkbox' ? checked : value }));
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      setError('Please select a valid image file (JPEG, PNG, WebP).');
+      setError('Please select a valid image file (JPEG, PNG, WebP, GIF).');
       return;
     }
 
-    if (file.size > 8 * 1024 * 1024) {
-      setError('Image file is too large. Please select an image under 8MB.');
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image file is too large. Please select an image under 5MB.');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      const img = new window.Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxDimension = 900;
-        let { width, height } = img;
-        if (width > maxDimension || height > maxDimension) {
-          if (width > height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-        setForm((prev) => ({ ...prev, image: dataUrl }));
-        setError('');
-      };
-      img.onerror = () => {
-        setError('Unable to process the selected image.');
-      };
-      img.src = uploadEvent.target.result;
-    };
-    reader.readAsDataURL(file);
+    setUploadingImage(true);
+    setError('');
+    setUploadNote('');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.message || 'Unable to upload image.');
+        return;
+      }
+
+      setForm((prev) => ({ ...prev, image: data.url }));
+      setUploadNote(`Stored in ${data.storage}/${data.filename}`);
+    } catch (uploadError) {
+      console.error('Upload error:', uploadError);
+      setError('Unable to upload image to server.');
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const submit = async (event) => {
     event.preventDefault();
     setSubmitting(true);
     setError('');
+    setApprovalNotice('');
     try {
       const response = await fetch('/api/products', {
         method: 'POST',
@@ -90,6 +90,14 @@ export default function NewProductPage() {
       });
       const data = await response.json();
       if (!response.ok) { setError(data.message || 'Unable to create product.'); return; }
+
+      if (data.requiresApproval) {
+        setApprovalNotice('Product submitted! It is awaiting Super Admin approval in the Approvals Hub before appearing publicly.');
+        setForm(initialForm);
+        setUploadNote('');
+        return;
+      }
+
       router.push('/products');
       router.refresh();
     } catch (requestError) {
@@ -111,11 +119,17 @@ export default function NewProductPage() {
             {isLoading ? <Loading /> : !user ? <AccessNotice text="Please sign in before adding a product." /> : user.accountType !== 'farmer' ? <AccessNotice text="Only farmer accounts can publish products." /> : (
               <form onSubmit={submit} className="space-y-5">
                 {error && <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-sm text-red-700 flex gap-2"><Icon name="warning" className="w-5 h-5 shrink-0" />{error}</div>}
-                <div className="grid sm:grid-cols-2 gap-4"><Field label="Product name"><input name="name" value={form.name} onChange={update} required minLength={2} maxLength={120} className="input" /></Field><Field label="Category"><input name="category" value={form.category} onChange={update} required maxLength={80} placeholder="Vegetables, fruits…" className="input" /></Field></div>
+                {approvalNotice && (
+                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-sm text-emerald-800 flex gap-2">
+                    <Icon name="check" className="w-5 h-5 shrink-0" />
+                    <span>{approvalNotice}</span>
+                  </div>
+                )}
+                <div className="grid sm:grid-cols-2 gap-4"><Field label="Product name"><input name="name" value={form.name} onChange={update} required minLength={2} maxLength={120} className="input" /></Field><Field label="Category"><input name="category" value={form.category} onChange={update} required maxLength={80} placeholder="Vegetables, Fruits…" className="input" /></Field></div>
                 <Field label="Description"><textarea name="description" value={form.description} onChange={update} required minLength={10} maxLength={1000} rows={4} className="input" /></Field>
                 <div className="grid sm:grid-cols-3 gap-4"><Field label="Price (₹)"><input name="price" value={form.price} onChange={update} required type="number" min="0.01" step="0.01" className="input" /></Field><Field label="Selling unit"><input name="unit" value={form.unit} onChange={update} required maxLength={40} placeholder="kg, bunch, dozen" className="input" /></Field><Field label="Stock quantity"><input name="stock" value={form.stock} onChange={update} required type="number" min="0" step="1" className="input" /></Field></div>
 
-                {/* Product Photo Upload */}
+                {/* Product Photo Upload (stored in public/uploads/products/) */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="block text-sm font-bold text-[#40564a]">Product photo</span>
@@ -142,23 +156,33 @@ export default function NewProductPage() {
                   </div>
 
                   {form.image ? (
-                    <div className="relative h-44 rounded-2xl overflow-hidden border border-[#155d38]/20 bg-[#f7f6ee] group">
-                      <Image
-                        src={form.image}
-                        alt="Product preview"
-                        fill
-                        unoptimized
-                        className="object-cover"
-                      />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setForm((p) => ({ ...p, image: '' }))}
-                          className="px-3.5 py-1.5 rounded-xl bg-red-600 text-white font-bold text-xs hover:bg-red-700 transition"
-                        >
-                          Remove photo
-                        </button>
+                    <div className="space-y-1.5">
+                      <div className="relative h-44 rounded-2xl overflow-hidden border border-[#155d38]/20 bg-[#f7f6ee] group">
+                        <Image
+                          src={form.image}
+                          alt="Product preview"
+                          fill
+                          unoptimized
+                          className="object-cover"
+                        />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForm((p) => ({ ...p, image: '' }));
+                              setUploadNote('');
+                            }}
+                            className="px-3.5 py-1.5 rounded-xl bg-red-600 text-white font-bold text-xs hover:bg-red-700 transition"
+                          >
+                            Remove photo
+                          </button>
+                        </div>
                       </div>
+                      {uploadNote && (
+                        <p className="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg">
+                          ✓ {uploadNote}
+                        </p>
+                      )}
                     </div>
                   ) : imageMode === 'upload' ? (
                     <label className="border-2 border-dashed border-[#155d38]/25 hover:border-[#155d38] rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer bg-[#fffef8] hover:bg-[#e5f7e8]/40 transition text-center group">
@@ -166,13 +190,16 @@ export default function NewProductPage() {
                         <Icon name="download" className="w-6 h-6 rotate-180" />
                       </div>
                       <p className="text-xs sm:text-sm font-bold text-gray-800">
-                        Click or drag photo here to upload
+                        {uploadingImage ? 'Uploading image to server…' : 'Click to upload product photo'}
                       </p>
-                      <p className="text-[11px] text-gray-400 mt-1">PNG, JPG, or WebP up to 8MB</p>
+                      <p className="text-[11px] text-gray-400 mt-1">
+                        PNG, JPG, WebP, or GIF up to 5MB · Saved to server /public/uploads/products
+                      </p>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
                         onChange={handleFileUpload}
+                        disabled={uploadingImage}
                         className="hidden"
                       />
                     </label>
@@ -209,7 +236,7 @@ export default function NewProductPage() {
                 </div>
 
                 <label className="flex items-center gap-3 rounded-2xl bg-[#e5f7e8] p-4 text-sm font-bold text-[#40564a]"><input name="isOrganic" type="checkbox" checked={form.isOrganic} onChange={update} className="w-4 h-4 accent-[#155d38]" /><Icon name="organic" className="w-5 h-5 text-[#155d38]" />Organically grown</label>
-                <button disabled={submitting} className="btn-primary w-full disabled:opacity-60">{submitting ? 'Publishing…' : 'Publish product'}</button>
+                <button disabled={submitting || uploadingImage} className="btn-primary w-full disabled:opacity-60">{submitting ? 'Publishing…' : 'Publish product'}</button>
               </form>
             )}
           </div>

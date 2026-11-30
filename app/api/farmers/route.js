@@ -3,12 +3,13 @@ import dbConnect from '@/lib/mongodb';
 import Farmer from '@/models/Farmer';
 import Product from '@/models/Product';
 import { getCurrentUser } from '@/lib/server/authSession';
+import { getPlatformSettings } from '@/lib/server/settings';
 
 export async function GET() {
   try {
     await dbConnect();
     const [farmers, counts] = await Promise.all([
-      Farmer.find().sort({ createdAt: -1 }),
+      Farmer.find({ status: { $nin: ['Suspended', 'Rejected'] } }).sort({ createdAt: -1 }),
       Product.aggregate([
         { $match: { status: 'active', farmerId: { $ne: null } } },
         { $group: { _id: '$farmerId', count: { $sum: 1 } } },
@@ -54,10 +55,14 @@ export async function POST(request) {
       return NextResponse.json({ message: 'Years of experience must be between 0 and 100.' }, { status: 400 });
     }
 
+    await dbConnect();
     const existing = await Farmer.findOne({ owner: user._id });
     if (existing) {
       return NextResponse.json({ message: 'You already have a farm profile.', farmer: existing.toJSON() }, { status: 409 });
     }
+
+    const settings = await getPlatformSettings();
+    const autoApprove = Boolean(settings.autoApproveFarmers);
 
     const farmer = await Farmer.create({
       owner: user._id,
@@ -69,6 +74,9 @@ export async function POST(request) {
       phone: user.phone,
       specialties,
       yearsActive,
+      isVerified: autoApprove,
+      status: autoApprove ? 'Approved' : 'Pending',
+      badge: autoApprove ? 'Verified Farmer' : 'Community Farmer',
     });
 
     const linkedProducts = await Product.updateMany(

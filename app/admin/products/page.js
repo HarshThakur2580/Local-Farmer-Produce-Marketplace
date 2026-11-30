@@ -42,9 +42,11 @@ export default function AdminProductsPage() {
   const handleSaveEdit = (e) => {
     e.preventDefault();
     if (editingProduct) {
+      const parsedPrice = Number(editPrice);
+      const parsedStock = parseInt(editStock, 10);
       updateProductDetails(editingProduct.id, {
-        price: parseFloat(editPrice) || editingProduct.price,
-        stock: parseInt(editStock, 10) || editingProduct.stock,
+        price: Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : editingProduct.price,
+        stock: Number.isInteger(parsedStock) && parsedStock >= 0 ? parsedStock : editingProduct.stock,
       });
       setEditingProduct(null);
     }
@@ -109,7 +111,7 @@ export default function AdminProductsPage() {
 
           {/* Status Pills */}
           <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl">
-            {['All', 'Approved', 'Pending', 'Rejected'].map((st) => (
+            {['All', 'Approved', 'Pending', 'Rejected', 'Suspended'].map((st) => (
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
@@ -228,6 +230,14 @@ export default function AdminProductsPage() {
                           </>
                         ) : (
                           <>
+                            {p.status !== 'Approved' && (
+                              <button
+                                onClick={() => approveProduct(p.id)}
+                                className="px-2.5 py-1 text-xs font-bold bg-green-600 hover:bg-green-700 text-white rounded-lg transition"
+                              >
+                                Approve
+                              </button>
+                            )}
                             <button
                               onClick={() => handleOpenEdit(p)}
                               className="px-2.5 py-1 text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition"

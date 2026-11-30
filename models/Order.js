@@ -2,8 +2,13 @@ import mongoose from 'mongoose';
 
 const OrderSchema = new mongoose.Schema(
   {
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true }, // admin or system
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    customerName: { type: String, trim: true, default: '' },
+    customerEmail: { type: String, trim: true, default: '' },
+    deliveryAddress: { type: String, trim: true, default: 'Not provided' },
+    contactPhone: { type: String, trim: true, default: '' },
+    deliverySlot: { type: String, trim: true, default: 'Tomorrow Morning (7AM - 10AM)' },
     items: [
       {
         productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
@@ -16,8 +21,34 @@ const OrderSchema = new mongoose.Schema(
         image: { type: String },
       },
     ],
+    subtotal: { type: Number, min: 0, default: 0 },
+    deliveryFee: { type: Number, min: 0, default: 0 },
     total: { type: Number, required: true, min: 0 },
-    status: { type: String, enum: ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'], default: 'pending' },
+    status: {
+      type: String,
+      enum: ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'],
+      default: 'pending',
+    },
+    paymentMethod: { type: String, trim: true, default: 'Cash on Delivery (COD)' },
+    paymentStatus: {
+      type: String,
+      enum: ['Completed', 'Pending', 'Refunded'],
+      default: 'Completed',
+    },
+    payoutStatus: {
+      type: String,
+      enum: ['Scheduled', 'Paid', 'On Hold', 'Cancelled'],
+      default: 'Scheduled',
+    },
+    payoutDate: { type: String, default: '' },
+    holdReason: { type: String, trim: true, default: '' },
+    commissionRate: { type: Number, min: 0, max: 100, default: 10 },
+    complaintStatus: {
+      type: String,
+      enum: [null, 'Open', 'Resolved'],
+      default: null,
+    },
+    complaintNotes: { type: String, trim: true, default: '' },
   },
   { timestamps: true }
 );

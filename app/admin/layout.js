@@ -85,7 +85,7 @@ function AdminLayoutInner({ children }) {
             <Link href="/" className="mt-6 text-center text-sm font-black text-[#155d38] hover:underline">Return to marketplace</Link>
           </div>
           <aside className="relative hidden lg:block min-h-[42rem] overflow-hidden rounded-[2.5rem] border border-white/15">
-            <Image src="https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=1200&q=88" alt="Fresh produce arranged at a busy market" fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+            <Image src="https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=1200&q=88" alt="Fresh products arranged at a busy market" fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#032515]/95 via-[#032515]/20 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 p-10">
               <span className="inline-grid size-12 place-items-center rounded-2xl bg-[#79e87e] text-[#032515]"><Icon name="shield" className="size-6" /></span>

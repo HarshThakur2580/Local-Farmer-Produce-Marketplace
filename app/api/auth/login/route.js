@@ -40,6 +40,13 @@ export async function POST(request) {
       );
     }
 
+    if (user.status === 'Suspended') {
+      return NextResponse.json(
+        { message: `Your account has been suspended.${user.suspensionReason ? ` Reason: ${user.suspensionReason}` : ''}` },
+        { status: 403 }
+      );
+    }
+
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return NextResponse.json(

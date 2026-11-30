@@ -2,12 +2,22 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Farmer from '@/models/Farmer';
+import Category from '@/models/Category';
 import { getCurrentUser } from '@/lib/server/authSession';
+import { getPlatformSettings } from '@/lib/server/settings';
 
 export async function GET() {
   try {
     await dbConnect();
-    const products = await Product.find({ status: 'active' }).sort({ createdAt: -1 });
+    const suspendedFarmers = await Farmer.find({ status: { $in: ['Suspended', 'Rejected'] } }).select('_id').lean();
+    const excludedIds = suspendedFarmers.map((f) => f._id);
+
+    const query = { status: 'active' };
+    if (excludedIds.length > 0) {
+      query.farmerId = { $nin: excludedIds };
+    }
+
+    const products = await Product.find(query).sort({ createdAt: -1 });
     return NextResponse.json({ products: products.map((product) => product.toJSON()) });
   } catch (error) {
     console.error('Product listing error:', error);
@@ -19,6 +29,9 @@ export async function POST(request) {
   try {
     const user = await getCurrentUser();
     if (!user) return NextResponse.json({ message: 'Sign in to add a product.' }, { status: 401 });
+    if (user.status === 'Suspended') {
+      return NextResponse.json({ message: 'Your account is suspended and cannot publish products.' }, { status: 403 });
+    }
     if (user.accountType !== 'farmer') {
       return NextResponse.json({ message: 'Only farmer accounts can publish products.' }, { status: 403 });
     }
@@ -42,7 +55,18 @@ export async function POST(request) {
       return NextResponse.json({ message: 'Enter a valid price and whole-number stock quantity.' }, { status: 400 });
     }
 
-    const farmer = await Farmer.findOne({ owner: user._id });
+    await dbConnect();
+    const [farmer, settings] = await Promise.all([
+      Farmer.findOne({ owner: user._id }),
+      getPlatformSettings(),
+    ]);
+
+    if (farmer && farmer.status === 'Suspended') {
+      return NextResponse.json({ message: 'Your farm profile is suspended. Contact support before publishing.' }, { status: 403 });
+    }
+
+    const status = settings.autoApproveProducts ? 'active' : 'pending';
+
     const product = await Product.create({
       createdBy: user._id,
       farmerId: farmer?._id || null,
@@ -56,9 +80,31 @@ export async function POST(request) {
       stock,
       isOrganic: body.isOrganic === true,
       image,
+      status,
     });
 
-    return NextResponse.json({ product: product.toJSON() }, { status: 201 });
+    // Ensure the category exists in Category collection
+    const slug = category.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'general';
+    await Category.updateOne(
+      { slug },
+      {
+        $setOnInsert: {
+          name: category,
+          slug,
+          description: `Local farm ${category.toLowerCase()} listings.`,
+          status: 'Active',
+        },
+      },
+      { upsert: true }
+    ).catch(() => {});
+
+    return NextResponse.json(
+      {
+        product: product.toJSON(),
+        requiresApproval: status === 'pending',
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Product creation error:', error);
     if (error instanceof SyntaxError) return NextResponse.json({ message: 'Request body must be valid JSON.' }, { status: 400 });

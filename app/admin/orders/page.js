@@ -245,7 +245,9 @@ export default function AdminOrdersPage() {
             <div className="space-y-4 text-xs text-gray-600">
               <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-2">
                 <p><strong>Customer:</strong> {selectedOrder.customerName} ({selectedOrder.customerEmail})</p>
+                <p><strong>Contact Phone:</strong> {selectedOrder.contactPhone || 'Not provided'}</p>
                 <p><strong>Destination:</strong> {selectedOrder.deliveryAddress}</p>
+                <p><strong>Delivery Slot:</strong> {selectedOrder.deliverySlot || 'Standard'}</p>
                 <p><strong>Producer Farm:</strong> {selectedOrder.farmerName}</p>
                 <p><strong>Product Items:</strong> {selectedOrder.itemsSummary}</p>
                 <p><strong>Payment Method:</strong> {selectedOrder.paymentMethod} (<Badge status={selectedOrder.paymentStatus} />)</p>
