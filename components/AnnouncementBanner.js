@@ -4,11 +4,25 @@ import { useEffect, useState } from 'react';
 import Icon from '@/components/Icon';
 import { useAuth } from '@/context/AuthContext';
 
+const DISMISSED_STORAGE_KEY = 'farmfresh_dismissed_notifications';
+
+function readDismissedIds() {
+  try {
+    const raw = localStorage.getItem(DISMISSED_STORAGE_KEY);
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function AnnouncementBanner() {
   const { user } = useAuth();
   const [banner, setBanner] = useState(null);
   const [maintenance, setMaintenance] = useState(false);
-  const [dismissedId, setDismissedId] = useState(null);
+  const [dismissedIds, setDismissedIds] = useState(() =>
+    typeof window !== 'undefined' ? readDismissedIds() : []
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -18,9 +32,17 @@ export default function AnnouncementBanner() {
         if (cancelled) return;
         setMaintenance(Boolean(data?.settings?.maintenanceMode));
         const list = Array.isArray(data?.notifications) ? data.notifications : [];
-        const audience = user?.accountType === 'farmer' ? 'farmers' : user?.accountType === 'customer' ? 'customers' : 'all';
-        const matching = list.find((n) => n.target === 'all' || n.target === audience);
-        if (matching) setBanner(matching);
+        const audience =
+          user?.accountType === 'farmer'
+            ? 'farmers'
+            : user?.accountType === 'customer'
+            ? 'customers'
+            : 'all';
+        const storedDismissed = readDismissedIds();
+        const matching = list.find(
+          (n) => (n.target === 'all' || n.target === audience) && !storedDismissed.includes(n.id)
+        );
+        setBanner(matching || null);
       })
       .catch(() => {});
     return () => {
@@ -28,7 +50,18 @@ export default function AnnouncementBanner() {
     };
   }, [user]);
 
-  const showAnnouncement = banner && dismissedId !== banner.id;
+  const handleDismiss = (id) => {
+    setDismissedIds((prev) => {
+      const next = prev.includes(id) ? prev : [...prev, id].slice(-50);
+      try {
+        localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    setBanner(null);
+  };
+
+  const showAnnouncement = banner && !dismissedIds.includes(banner.id);
   if (!maintenance && !showAnnouncement) return null;
 
   return (
@@ -61,9 +94,10 @@ export default function AnnouncementBanner() {
             </div>
             <button
               type="button"
-              onClick={() => setDismissedId(banner.id)}
+              onClick={() => handleDismiss(banner.id)}
               className="p-1 opacity-70 hover:opacity-100 shrink-0"
               aria-label="Dismiss announcement"
+              title="Dismiss notification"
             >
               <Icon name="close" className="w-4 h-4" />
             </button>

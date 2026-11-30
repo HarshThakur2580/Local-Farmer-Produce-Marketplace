@@ -11,6 +11,8 @@ import Notification from '@/models/Notification';
 import { verifyServerAdminAuth } from '@/lib/server/adminService';
 import { getPlatformSettings } from '@/lib/server/settings';
 
+export const dynamic = 'force-dynamic';
+
 function dateLabel(value) {
   if (!value) return 'N/A';
   return new Date(value).toLocaleDateString('en-IN', {
@@ -237,6 +239,8 @@ export async function GET() {
         status,
         paymentStatus,
         paymentMethod: o.paymentMethod || 'Cash on Delivery (COD)',
+        razorpayOrderId: o.razorpayOrderId || '',
+        razorpayPaymentId: o.razorpayPaymentId || '',
         deliveryAddress: o.deliveryAddress || customer?.location || 'Not provided',
         contactPhone: o.contactPhone || customer?.phone || '',
         deliverySlot: o.deliverySlot || 'Tomorrow Morning (7AM - 10AM)',
@@ -247,10 +251,13 @@ export async function GET() {
       });
 
       payments.push({
-        id: `TXN-${id.slice(-6).toUpperCase()}`,
+        id: o.razorpayPaymentId || `TXN-${id.slice(-6).toUpperCase()}`,
         orderId: id,
         customerName,
         farmerName,
+        paymentMethod: o.paymentMethod || 'Cash on Delivery (COD)',
+        razorpayOrderId: o.razorpayOrderId || '',
+        razorpayPaymentId: o.razorpayPaymentId || '',
         grossAmount,
         platformFee,
         netPayout,

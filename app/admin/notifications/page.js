@@ -5,7 +5,7 @@ import { useAdmin } from '@/context/AdminContext';
 import Icon from '@/components/Icon';
 
 export default function AdminNotificationsPage() {
-  const { notifications, broadcastNotification } = useAdmin();
+  const { notifications, broadcastNotification, deleteNotification } = useAdmin();
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [target, setTarget] = useState('all'); // 'all' | 'customers' | 'farmers'
@@ -181,7 +181,16 @@ export default function AdminNotificationsPage() {
 
                 <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400">
                   <span>Type: <strong className="capitalize text-gray-600">{notif.type}</strong></span>
-                  <span>Delivered to <strong>{notif.readCount || 0}</strong> active sessions</span>
+                  <div className="flex items-center gap-3">
+                    <span>Delivered to <strong>{notif.readCount || 0}</strong> active sessions</span>
+                    <button
+                      type="button"
+                      onClick={() => deleteNotification(notif.id)}
+                      className="text-rose-600 hover:text-rose-800 font-bold hover:underline"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}

@@ -239,6 +239,16 @@ export async function POST(request) {
         if (!product) return NextResponse.json({ message: 'Product not found.' }, { status: 404 });
         await Review.deleteMany({ productId: product._id });
 
+        // Clean up cloud image in ImageKit.io if stored there
+        const imageKitPrivateKey = (process.env.IMAGEKIT_PRIVATE_KEY || '').trim();
+        if (product.imageFileId && imageKitPrivateKey) {
+          const authHeader = Buffer.from(`${imageKitPrivateKey}:`).toString('base64');
+          fetch(`https://api.imagekit.io/v1/files/${encodeURIComponent(product.imageFileId)}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Basic ${authHeader}` },
+          }).catch((err) => console.error('ImageKit file cleanup failed:', err));
+        }
+
         await writeAudit(
           auth.admin,
           'PRODUCT_DELETE',
@@ -337,6 +347,26 @@ export async function POST(request) {
             }
           }
           order.payoutStatus = 'Cancelled';
+        } else if (previousStatus === 'cancelled' && normalized !== 'cancelled') {
+          // Re-deduct stock if restoring a previously cancelled order
+          for (const item of order.items || []) {
+            if (item.productId) {
+              const qty = Number(item.quantity || 0);
+              const updated = await Product.findOneAndUpdate(
+                { _id: item.productId, stock: { $gte: qty } },
+                { $inc: { stock: -qty } }
+              );
+              if (!updated) {
+                return NextResponse.json(
+                  { message: `Insufficient stock to restore "${item.name}" on this order.` },
+                  { status: 409 }
+                );
+              }
+            }
+          }
+          if (order.payoutStatus === 'Cancelled') {
+            order.payoutStatus = 'Scheduled';
+          }
         }
 
         await order.save();
@@ -514,6 +544,22 @@ export async function POST(request) {
           `Sent to audience: ${target} (${readCount} accounts)`
         );
         return NextResponse.json({ ok: true, notification: notif.toJSON() });
+      }
+
+      case 'DELETE_NOTIFICATION': {
+        if (!mongoose.isValidObjectId(payload.notificationId)) {
+          return NextResponse.json({ message: 'Invalid notification ID.' }, { status: 400 });
+        }
+        const deleted = await Notification.findByIdAndDelete(payload.notificationId);
+        if (!deleted) return NextResponse.json({ message: 'Notification not found.' }, { status: 404 });
+
+        await writeAudit(
+          auth.admin,
+          'NOTIFICATION_DELETE',
+          `Announcement: ${deleted.title}`,
+          'Removed broadcast notification'
+        );
+        return NextResponse.json({ ok: true });
       }
 
       case 'UPDATE_SETTINGS': {

@@ -8,6 +8,27 @@ import Icon from '@/components/Icon';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 
+function loadRazorpayCheckoutScript() {
+  return new Promise((resolve) => {
+    if (typeof window !== 'undefined' && window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(true));
+      existing.addEventListener('error', () => resolve(false));
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export default function CartPage() {
   const { user, isLoading: authLoading } = useAuth();
   const {
@@ -32,6 +53,7 @@ export default function CartPage() {
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [deliverySlot, setDeliverySlot] = useState('Tomorrow Morning (7AM - 10AM)');
+  const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' | 'cod'
 
   const openCheckoutModal = () => {
     setDeliveryAddress((prev) => prev || user?.location || '');
@@ -96,31 +118,123 @@ export default function CartPage() {
 
   const amountToFreeDelivery = freeDeliveryThreshold - subtotal;
 
+  const handleCodCheckout = async (orderPayload) => {
+    const response = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(orderPayload),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setCheckoutError(data.message || 'Unable to place your order.');
+      return;
+    }
+    setPlacedOrder(data.order);
+    clearCart();
+  };
+
+  const handleRazorpayCheckout = async (orderPayload) => {
+    const scriptLoaded = await loadRazorpayCheckoutScript();
+    if (!scriptLoaded || !window.Razorpay) {
+      setCheckoutError('Unable to load Razorpay Checkout SDK. Check your internet connection and try again.');
+      return;
+    }
+
+    const createResponse = await fetch('/api/payments/razorpay/create-order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: orderPayload.items }),
+    });
+    const createData = await createResponse.json();
+    if (!createResponse.ok) {
+      setCheckoutError(createData.message || 'Unable to initialize Razorpay payment.');
+      return;
+    }
+
+    await new Promise((resolve) => {
+      const options = {
+        key: createData.keyId,
+        amount: createData.amount,
+        currency: createData.currency || 'INR',
+        name: 'Farm Fresh Market',
+        description: `Fresh local farm order (${cartCount} ${cartCount === 1 ? 'item' : 'items'})`,
+        order_id: createData.razorpayOrderId,
+        prefill: {
+          name: user.fullName || '',
+          email: user.email || '',
+          contact: orderPayload.contactPhone || user.phone || '',
+        },
+        notes: {
+          deliveryAddress: orderPayload.deliveryAddress,
+          deliverySlot: orderPayload.deliverySlot,
+        },
+        theme: {
+          color: '#155d38',
+        },
+        modal: {
+          ondismiss: () => {
+            setCheckoutError('Payment window was closed before completion. You can retry anytime.');
+            resolve();
+          },
+        },
+        handler: async (razorpayResponse) => {
+          try {
+            const verifyResponse = await fetch('/api/payments/razorpay/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                razorpay_order_id: razorpayResponse.razorpay_order_id,
+                razorpay_payment_id: razorpayResponse.razorpay_payment_id,
+                razorpay_signature: razorpayResponse.razorpay_signature,
+                ...orderPayload,
+              }),
+            });
+            const verifyData = await verifyResponse.json();
+            if (!verifyResponse.ok) {
+              setCheckoutError(verifyData.message || 'Payment verification failed.');
+            } else {
+              setPlacedOrder(verifyData.order);
+              clearCart();
+            }
+          } catch (verifyErr) {
+            console.error('Razorpay verification request error:', verifyErr);
+            setCheckoutError('Network error while verifying your Razorpay payment.');
+          } finally {
+            resolve();
+          }
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (failure) => {
+        setCheckoutError(failure?.error?.description || 'Razorpay payment failed. Please try again.');
+        resolve();
+      });
+      rzp.open();
+    });
+  };
+
   const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     setCheckoutError('');
+
+    const orderPayload = {
+      items: cartItems.map((item) => ({
+        productId: item.id,
+        quantity: item.quantity,
+      })),
+      deliveryAddress: deliveryAddress.trim(),
+      contactPhone: contactPhone.trim(),
+      deliverySlot,
+    };
+
     try {
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          items: cartItems.map((item) => ({
-            productId: item.id,
-            quantity: item.quantity,
-          })),
-          deliveryAddress: deliveryAddress.trim(),
-          contactPhone: contactPhone.trim(),
-          deliverySlot,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setCheckoutError(data.message || 'Unable to place your order.');
-        return;
+      if (paymentMethod === 'razorpay') {
+        await handleRazorpayCheckout(orderPayload);
+      } else {
+        await handleCodCheckout(orderPayload);
       }
-      setPlacedOrder(data.order);
-      clearCart();
     } catch (err) {
       console.error('Checkout error:', err);
       setCheckoutError('Network error while placing your order. Please try again.');
@@ -365,7 +479,7 @@ export default function CartPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Icon name="check" className="w-4 h-4 text-green-600" />
-                  <span>Same-day or next-day fresh morning dispatch</span>
+                  <span>Razorpay UPI, Cards, NetBanking & COD supported</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Icon name="check" className="w-4 h-4 text-green-600" />
@@ -380,7 +494,7 @@ export default function CartPage() {
       {/* Checkout Modal */}
       {checkoutModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="auth-card max-w-md w-full p-6 sm:p-8 relative">
+          <div className="auth-card max-w-md w-full p-6 sm:p-8 relative max-h-[92vh] overflow-y-auto">
             <button
               onClick={() => {
                 setCheckoutModalOpen(false);
@@ -403,6 +517,9 @@ export default function CartPage() {
                 </p>
                 <div className="bg-green-50 p-4 rounded-xl text-xs text-green-800 mb-6 text-left space-y-1.5">
                   <p><strong>Order ID:</strong> #{placedOrder.id}</p>
+                  {placedOrder.razorpayPaymentId && (
+                    <p><strong>Razorpay Payment ID:</strong> <span className="font-mono">{placedOrder.razorpayPaymentId}</span></p>
+                  )}
                   <p><strong>Delivery Address:</strong> {placedOrder.deliveryAddress}</p>
                   <p><strong>Delivery Slot:</strong> {placedOrder.deliverySlot}</p>
                   <p><strong>Total Amount:</strong> ₹{Number(placedOrder.total).toFixed(2)}</p>
@@ -437,7 +554,7 @@ export default function CartPage() {
                   <h3 className="text-xl font-bold text-gray-900">Complete Your Order</h3>
                 </div>
                 <p className="text-xs text-gray-500 mb-5">
-                  Confirm your delivery details for your fresh farm product order.
+                  Confirm your delivery details and choose your payment method.
                 </p>
 
                 {checkoutError && (
@@ -486,14 +603,69 @@ export default function CartPage() {
                     </div>
                   </div>
 
+                  {/* Payment Method Selection */}
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold text-gray-700">Payment Method</label>
+                    <div className="grid grid-cols-1 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('razorpay')}
+                        className={`p-3.5 rounded-xl border text-left transition flex items-center justify-between ${
+                          paymentMethod === 'razorpay'
+                            ? 'border-[#155d38] bg-[#e5f7e8]/70 ring-2 ring-[#155d38]/20'
+                            : 'border-gray-200 bg-white hover:bg-gray-50'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-extrabold text-gray-900">Pay Online with Razorpay</span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                              Test Mode
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-gray-500 mt-0.5">UPI, Credit/Debit Cards, NetBanking, Wallets</p>
+                        </div>
+                        <span
+                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                            paymentMethod === 'razorpay' ? 'border-[#155d38]' : 'border-gray-300'
+                          }`}
+                        >
+                          {paymentMethod === 'razorpay' && <span className="w-2 h-2 rounded-full bg-[#155d38]" />}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod('cod')}
+                        className={`p-3.5 rounded-xl border text-left transition flex items-center justify-between ${
+                          paymentMethod === 'cod'
+                            ? 'border-[#155d38] bg-[#e5f7e8]/70 ring-2 ring-[#155d38]/20'
+                            : 'border-gray-200 bg-white hover:bg-gray-50'
+                        }`}
+                      >
+                        <div>
+                          <span className="text-xs font-extrabold text-gray-900">Cash on Delivery (COD)</span>
+                          <p className="text-[11px] text-gray-500 mt-0.5">Pay cash or UPI when your harvest arrives</p>
+                        </div>
+                        <span
+                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                            paymentMethod === 'cod' ? 'border-[#155d38]' : 'border-gray-300'
+                          }`}
+                        >
+                          {paymentMethod === 'cod' && <span className="w-2 h-2 rounded-full bg-[#155d38]" />}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="bg-gray-50 p-3.5 rounded-xl text-xs space-y-1.5">
                     <div className="flex justify-between font-semibold text-gray-800">
                       <span>Total to Pay:</span>
                       <span className="text-green-700 font-bold">₹{total.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between text-gray-500">
-                      <span>Payment Method:</span>
-                      <span>Cash on Delivery (COD)</span>
+                      <span>Selected Method:</span>
+                      <span>{paymentMethod === 'razorpay' ? 'Razorpay Online' : 'Cash on Delivery (COD)'}</span>
                     </div>
                   </div>
 
@@ -502,7 +674,13 @@ export default function CartPage() {
                     disabled={submitting}
                     className="w-full bg-green-600 text-white font-bold py-3.5 rounded-xl hover:bg-green-700 disabled:opacity-60 transition text-sm shadow-md mt-2"
                   >
-                    {submitting ? 'Placing Order…' : `Confirm & Place Order (₹${total.toFixed(2)})`}
+                    {submitting
+                      ? paymentMethod === 'razorpay'
+                        ? 'Opening Razorpay…'
+                        : 'Placing Order…'
+                      : paymentMethod === 'razorpay'
+                      ? `Pay ₹${total.toFixed(2)} with Razorpay`
+                      : `Confirm COD Order (₹${total.toFixed(2)})`}
                   </button>
                 </form>
               </div>

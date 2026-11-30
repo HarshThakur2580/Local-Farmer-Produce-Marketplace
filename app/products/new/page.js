@@ -8,7 +8,7 @@ import PageWrapper from '@/components/PageWrapper';
 import Icon from '@/components/Icon';
 import { useAuth } from '@/context/AuthContext';
 
-const initialForm = { name: '', description: '', price: '', unit: 'kg', category: '', stock: '', isOrganic: false, image: '' };
+const initialForm = { name: '', description: '', price: '', unit: 'kg', category: '', stock: '', isOrganic: false, image: '', imageFileId: '' };
 
 const PRESET_IMAGES = [
   { label: 'Tomatoes', url: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80' },
@@ -67,8 +67,8 @@ export default function NewProductPage() {
         return;
       }
 
-      setForm((prev) => ({ ...prev, image: data.url }));
-      setUploadNote(`Stored in ${data.storage}/${data.filename}`);
+      setForm((prev) => ({ ...prev, image: data.url, imageFileId: data.fileId || '' }));
+      setUploadNote(`Uploaded to ImageKit.io (${data.filename})`);
     } catch (uploadError) {
       console.error('Upload error:', uploadError);
       setError('Unable to upload image to server.');
@@ -166,16 +166,16 @@ export default function NewProductPage() {
                           className="object-cover"
                         />
                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setForm((p) => ({ ...p, image: '' }));
-                              setUploadNote('');
-                            }}
-                            className="px-3.5 py-1.5 rounded-xl bg-red-600 text-white font-bold text-xs hover:bg-red-700 transition"
-                          >
-                            Remove photo
-                          </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForm((p) => ({ ...p, image: '', imageFileId: '' }));
+                            setUploadNote('');
+                          }}
+                          className="px-3.5 py-1.5 rounded-xl bg-red-600 text-white font-bold text-xs hover:bg-red-700 transition"
+                        >
+                          Remove photo
+                        </button>
                         </div>
                       </div>
                       {uploadNote && (
@@ -190,10 +190,10 @@ export default function NewProductPage() {
                         <Icon name="download" className="w-6 h-6 rotate-180" />
                       </div>
                       <p className="text-xs sm:text-sm font-bold text-gray-800">
-                        {uploadingImage ? 'Uploading image to server…' : 'Click to upload product photo'}
+                        {uploadingImage ? 'Uploading image to ImageKit.io…' : 'Click to upload product photo'}
                       </p>
                       <p className="text-[11px] text-gray-400 mt-1">
-                        PNG, JPG, WebP, or GIF up to 5MB · Saved to server /public/uploads/products
+                        PNG, JPG, WebP, or GIF up to 5MB · Stored on ImageKit.io Cloud CDN
                       </p>
                       <input
                         type="file"

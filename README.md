@@ -24,7 +24,7 @@ A full-stack **Next.js 16 (App Router) + MongoDB** marketplace that connects loc
 
 ### Farmer Workspace
 - **Farm Profile Management (`/farmers/new`)**: Create a public storefront with farm bio, specialties, location, and experience.
-- **Product Publishing & Image Storage (`/products/new`)**: Upload product photos (JPEG, PNG, WebP, GIF up to 5MB) directly to the server (`public/uploads/products/`), paste an image URL, or pick a quick preset.
+- **Product Publishing & Cloud Image Storage (`/products/new`)**: Upload product photos (JPEG, PNG, WebP, GIF up to 5MB) directly to **ImageKit.io Cloud CDN**, paste an image URL, or pick a quick preset.
 - **Customer Inquiries Inbox (`/`)**: Receive inquiries sent via "Contact Farmer", view customer contact details, and reply or mark inquiries as handled.
 - **Incoming Farm Orders (`/`)**: View real-time customer orders containing the farmer's listings along with live stock counts.
 
@@ -53,7 +53,8 @@ Protected by environment-configured administrator credentials and HTTP-only sess
 | **Styling** | Tailwind CSS 3.4 |
 | **Database & ODM** | MongoDB + Mongoose 9 |
 | **Authentication** | `bcryptjs` password hashing + HTTP-only database-backed session cookies |
-| **Image Uploads** | Local server storage (`public/uploads/products/`) via `/api/upload` |
+| **Image Uploads** | **ImageKit.io Cloud CDN** (`/farm-fresh-products`) via `/api/upload` |
+| **Payments** | **Razorpay Checkout (Test Mode)** with HMAC-SHA256 verification + Cash on Delivery |
 | **Linting** | ESLint 9 (`eslint-config-next`) |
 
 ---
@@ -127,6 +128,15 @@ MONGODB_URI=mongodb+srv://<username>:<password>@cluster.example.mongodb.net/<dat
 # Super Admin credentials (used at /admin)
 SUPER_ADMIN_EMAIL=admin@farmfresh.local
 SUPER_ADMIN_PASSWORD=your_secure_password
+
+# Razorpay Test Mode credentials (for online checkout)
+RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxxx
+RAZORPAY_KEY_SECRET=your_razorpay_test_key_secret
+
+# ImageKit.io Cloud Image Storage (for product photo uploads)
+IMAGEKIT_PUBLIC_KEY=public_xxxxxxxxxxxxxxxxxxxxxxxxx
+IMAGEKIT_PRIVATE_KEY=private_xxxxxxxxxxxxxxxxxxxxxxxxx
+IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/your_imagekit_id
 ```
 
 ### 4. Run Locally

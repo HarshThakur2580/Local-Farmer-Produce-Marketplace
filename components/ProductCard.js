@@ -286,9 +286,23 @@ function ProductReviewsModal({ product, user, liveRating, liveReviewsCount, onRa
           </button>
         </div>
 
-        {/* Submit Rating Form for Signed-in Customers */}
+        {/* Submit Rating Form for Signed-in Users (except the listing's own farmer) */}
         <div className="my-5 p-4 rounded-2xl bg-[#f7f6ee] border border-[#155d38]/10">
-          {user?.accountType === 'customer' ? (
+          {!user ? (
+            <div className="text-center py-2">
+              <p className="text-xs text-gray-600 mb-2">Sign in to leave a star rating and review.</p>
+              <Link href="/login" className="text-xs font-black text-[#155d38] underline">
+                Sign in now
+              </Link>
+            </div>
+          ) : product.ownerId && user.id && product.ownerId === user.id ? (
+            <div className="text-center py-2 space-y-1">
+              <p className="text-xs font-bold text-gray-700">This is your own product listing.</p>
+              <p className="text-[11px] text-gray-500">
+                Sign in with a customer account to test submitting ratings and reviews.
+              </p>
+            </div>
+          ) : (
             <form onSubmit={handleSubmitReview} className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#10251a]">Rate this product</span>
@@ -333,15 +347,6 @@ function ProductReviewsModal({ product, user, liveRating, liveReviewsCount, onRa
                 {submitting ? 'Saving review…' : `Submit ${selectedStars}-Star Rating`}
               </button>
             </form>
-          ) : !user ? (
-            <div className="text-center py-2">
-              <p className="text-xs text-gray-600 mb-2">Sign in with a customer account to leave a star rating.</p>
-              <Link href="/login" className="text-xs font-black text-[#155d38] underline">
-                Sign in now
-              </Link>
-            </div>
-          ) : (
-            <p className="text-xs text-gray-500 text-center">Customer ratings for this listing are displayed below.</p>
           )}
         </div>
 

@@ -3,6 +3,8 @@ import dbConnect from '@/lib/mongodb';
 import Notification from '@/models/Notification';
 import { getPlatformSettings } from '@/lib/server/settings';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     await dbConnect();

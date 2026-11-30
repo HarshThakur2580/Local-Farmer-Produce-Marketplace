@@ -40,3 +40,6 @@ Thumbs.db
 *.swp
 *.swo
 
+# Local test uploads (production uploads go to ImageKit.io)
+/public/uploads/
+

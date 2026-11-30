@@ -251,6 +251,9 @@ export default function AdminOrdersPage() {
                 <p><strong>Producer Farm:</strong> {selectedOrder.farmerName}</p>
                 <p><strong>Product Items:</strong> {selectedOrder.itemsSummary}</p>
                 <p><strong>Payment Method:</strong> {selectedOrder.paymentMethod} (<Badge status={selectedOrder.paymentStatus} />)</p>
+                {selectedOrder.razorpayPaymentId && (
+                  <p><strong>Razorpay Payment ID:</strong> <span className="font-mono">{selectedOrder.razorpayPaymentId}</span></p>
+                )}
                 <p><strong>Total Amount:</strong> <span className="font-extrabold text-green-700 text-sm">₹{selectedOrder.total.toFixed(2)}</span></p>
               </div>
 

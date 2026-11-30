@@ -5,6 +5,8 @@ import Product from '@/models/Product';
 import { getCurrentUser } from '@/lib/server/authSession';
 import { getPlatformSettings } from '@/lib/server/settings';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     await dbConnect();

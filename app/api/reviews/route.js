@@ -6,6 +6,8 @@ import Product from '@/models/Product';
 import { getCurrentUser } from '@/lib/server/authSession';
 import { recalculateProductAndFarmerRatings } from '@/lib/server/ratings';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -34,13 +36,10 @@ export async function POST(request) {
   try {
     const user = await getCurrentUser();
     if (!user) {
-      return NextResponse.json({ message: 'Please sign in as a customer to rate products.' }, { status: 401 });
+      return NextResponse.json({ message: 'Please sign in to rate products.' }, { status: 401 });
     }
     if (user.status === 'Suspended') {
       return NextResponse.json({ message: 'Suspended accounts cannot submit reviews.' }, { status: 403 });
-    }
-    if (user.accountType !== 'customer') {
-      return NextResponse.json({ message: 'Only customer accounts can submit product reviews.' }, { status: 403 });
     }
 
     const body = await request.json();
@@ -62,6 +61,13 @@ export async function POST(request) {
     const product = await Product.findById(productId);
     if (!product) {
       return NextResponse.json({ message: 'Product not found.' }, { status: 404 });
+    }
+
+    if (product.createdBy && product.createdBy.toString() === user._id.toString()) {
+      return NextResponse.json(
+        { message: 'You cannot rate your own product listing. Sign in with a customer account to submit ratings.' },
+        { status: 403 }
+      );
     }
 
     const review = await Review.findOneAndUpdate(

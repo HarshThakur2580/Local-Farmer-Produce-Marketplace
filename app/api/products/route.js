@@ -6,6 +6,8 @@ import Category from '@/models/Category';
 import { getCurrentUser } from '@/lib/server/authSession';
 import { getPlatformSettings } from '@/lib/server/settings';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     await dbConnect();
@@ -44,6 +46,7 @@ export async function POST(request) {
     const price = Number(body.price);
     const stock = Number(body.stock);
     const image = typeof body.image === 'string' ? body.image.trim() : '';
+    const imageFileId = typeof body.imageFileId === 'string' ? body.imageFileId.trim() : '';
 
     if (name.length < 2 || name.length > 120 || description.length < 10 || description.length > 1000) {
       return NextResponse.json({ message: 'Enter a valid product name and a description of at least 10 characters.' }, { status: 400 });
@@ -80,6 +83,7 @@ export async function POST(request) {
       stock,
       isOrganic: body.isOrganic === true,
       image,
+      imageFileId,
       status,
     });
 

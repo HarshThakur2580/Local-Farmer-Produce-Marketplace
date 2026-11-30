@@ -212,6 +212,10 @@ export function AdminProvider({ children }) {
     runAdminAction('BROADCAST_NOTIFICATION', { title, message, target, type });
   };
 
+  const deleteNotification = (notificationId) => {
+    runAdminAction('DELETE_NOTIFICATION', { notificationId });
+  };
+
   // ==================== SETTINGS ====================
   const updateSettings = (newSettings) => {
     setSettings((prev) => ({ ...prev, ...newSettings }));
@@ -282,6 +286,7 @@ export function AdminProvider({ children }) {
         deleteReview,
         notifications,
         broadcastNotification,
+        deleteNotification,
         auditLogs,
         settings,
         updateSettings,
