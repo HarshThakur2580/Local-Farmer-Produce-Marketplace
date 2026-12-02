@@ -35,6 +35,7 @@ export default function CartPage() {
     cartItems,
     increaseQuantity,
     decreaseQuantity,
+    updateQuantity,
     removeFromCart,
     clearCart,
     cartCount,
@@ -174,15 +175,11 @@ export default function CartPage() {
                   blocks: {
                     upi_block: {
                       name: 'Pay Instantly with UPI',
-                      instruments: [{ method: 'upi' }],
-                    },
-                    other_block: {
-                      name: 'Other Payment Methods',
-                      instruments: [{ method: 'card' }, { method: 'netbanking' }, { method: 'wallet' }],
+                      instruments: [{ method: 'upi', flows: ['qr', 'collect', 'intent'] }],
                     },
                   },
-                  sequence: ['block.upi_block', 'block.other_block'],
-                  preferences: { show_default_blocks: false },
+                  sequence: ['block.upi_block'],
+                  preferences: { show_default_blocks: true },
                 },
               },
             }
@@ -420,7 +417,12 @@ export default function CartPage() {
                             >
                               -
                             </button>
-                            <span className="w-10 text-center font-bold text-sm text-gray-800">{item.quantity}</span>
+                            <QuantityInput
+                              quantity={item.quantity}
+                              maxStock={item.stock}
+                              itemName={item.name}
+                              onCommit={(val) => updateQuantity(item.id, val)}
+                            />
                             <button
                               onClick={() => increaseQuantity(item.id)}
                               disabled={atMaxStock}
@@ -759,5 +761,48 @@ export default function CartPage() {
         </div>
       )}
     </PageWrapper>
+  );
+}
+
+function QuantityInput({ quantity, maxStock, itemName, onCommit }) {
+  const [draft, setDraft] = useState(null);
+  const limit = Number.isFinite(maxStock) ? maxStock : 9999;
+
+  const commit = (raw) => {
+    const parsed = parseInt(raw, 10);
+    if (Number.isInteger(parsed) && parsed >= 1) {
+      onCommit(Math.min(limit, parsed));
+    }
+    setDraft(null);
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      aria-label={`Quantity for ${itemName}`}
+      value={draft !== null ? draft : String(quantity)}
+      onFocus={(e) => {
+        setDraft(String(quantity));
+        e.target.select();
+      }}
+      onChange={(e) => {
+        const digitsOnly = e.target.value.replace(/\D/g, '');
+        setDraft(digitsOnly);
+        const parsed = parseInt(digitsOnly, 10);
+        if (Number.isInteger(parsed) && parsed >= 1) {
+          onCommit(Math.min(limit, parsed));
+        }
+      }}
+      onBlur={() => commit(draft ?? String(quantity))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commit(draft ?? String(quantity));
+          e.currentTarget.blur();
+        }
+      }}
+      className="w-14 h-8 text-center font-bold text-sm text-gray-800 bg-transparent focus:bg-white rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+    />
   );
 }
