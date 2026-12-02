@@ -248,6 +248,7 @@ export async function GET() {
         createdAt: o.createdAt,
         complaintStatus: o.complaintStatus || null,
         complaintNotes: o.complaintNotes || '',
+        statusHistory: Array.isArray(o.statusHistory) ? o.statusHistory : [],
       });
 
       payments.push({

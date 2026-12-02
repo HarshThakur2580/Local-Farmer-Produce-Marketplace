@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { useAdmin } from '@/context/AdminContext';
 import Badge from '@/components/admin/Badge';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
+import DeliveryTimeline from '@/components/DeliveryTimeline';
 import Icon from '@/components/Icon';
 
 const PERMITTED_STATUSES = ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'];
@@ -243,6 +244,13 @@ export default function AdminOrdersPage() {
             </div>
 
             <div className="space-y-4 text-xs text-gray-600">
+              <DeliveryTimeline
+                status={selectedOrder.status}
+                statusHistory={selectedOrder.statusHistory}
+                deliverySlot={selectedOrder.deliverySlot}
+                createdAt={selectedOrder.orderDate}
+              />
+
               <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-2">
                 <p><strong>Customer:</strong> {selectedOrder.customerName} ({selectedOrder.customerEmail})</p>
                 <p><strong>Contact Phone:</strong> {selectedOrder.contactPhone || 'Not provided'}</p>

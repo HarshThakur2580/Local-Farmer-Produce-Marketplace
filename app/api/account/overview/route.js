@@ -41,7 +41,7 @@ export async function GET() {
     return NextResponse.json({
       accountType: 'farmer',
       farmer: farmer ? farmer.toJSON() : null,
-      products: products.slice(0, 8).map((product) => product.toJSON()),
+      products: products.map((product) => product.toJSON()),
       inquiries: inquiries.map((i) => i.toJSON()),
       orders: orders.map((o) => o.toJSON()),
       stats: {

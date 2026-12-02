@@ -38,6 +38,7 @@ export async function POST(request) {
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
+      paymentChannel,
       items,
       deliveryAddress,
       contactPhone,
@@ -143,13 +144,24 @@ export async function POST(request) {
       deliveryFee,
       total,
       status: 'confirmed',
-      paymentMethod: 'Razorpay (Online)',
+      paymentMethod: paymentChannel === 'upi' ? 'Razorpay (UPI)' : 'Razorpay (Online)',
       paymentStatus: 'Completed',
       payoutStatus: 'Scheduled',
       commissionRate: Number(settings.platformCommissionRate ?? 10),
       razorpayOrderId: razorpay_order_id,
       razorpayPaymentId: razorpay_payment_id,
       razorpaySignature: razorpay_signature,
+      statusHistory: [
+        { status: 'pending', note: 'Order placed online', timestamp: new Date() },
+        {
+          status: 'confirmed',
+          note:
+            paymentChannel === 'upi'
+              ? `UPI payment verified via Razorpay (${razorpay_payment_id})`
+              : `Online payment verified via Razorpay (${razorpay_payment_id})`,
+          timestamp: new Date(),
+        },
+      ],
     });
 
     return NextResponse.json({ order: order.toJSON() }, { status: 201 });

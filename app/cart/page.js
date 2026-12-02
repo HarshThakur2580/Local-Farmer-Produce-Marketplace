@@ -53,7 +53,7 @@ export default function CartPage() {
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [deliverySlot, setDeliverySlot] = useState('Tomorrow Morning (7AM - 10AM)');
-  const [paymentMethod, setPaymentMethod] = useState('razorpay'); // 'razorpay' | 'cod'
+  const [paymentMethod, setPaymentMethod] = useState('razorpay_upi'); // 'razorpay_upi' | 'razorpay' | 'cod'
 
   const openCheckoutModal = () => {
     setDeliveryAddress((prev) => prev || user?.location || '');
@@ -133,7 +133,7 @@ export default function CartPage() {
     clearCart();
   };
 
-  const handleRazorpayCheckout = async (orderPayload) => {
+  const handleRazorpayCheckout = async (orderPayload, preferredChannel = 'all') => {
     const scriptLoaded = await loadRazorpayCheckoutScript();
     if (!scriptLoaded || !window.Razorpay) {
       setCheckoutError('Unable to load Razorpay Checkout SDK. Check your internet connection and try again.');
@@ -151,6 +151,8 @@ export default function CartPage() {
       return;
     }
 
+    const isUpiPreferred = preferredChannel === 'upi';
+
     await new Promise((resolve) => {
       const options = {
         key: createData.keyId,
@@ -159,14 +161,42 @@ export default function CartPage() {
         name: 'Farm Fresh Market',
         description: `Fresh local farm order (${cartCount} ${cartCount === 1 ? 'item' : 'items'})`,
         order_id: createData.razorpayOrderId,
+        method: {
+          upi: true,
+          card: true,
+          netbanking: true,
+          wallet: true,
+        },
+        ...(isUpiPreferred
+          ? {
+              config: {
+                display: {
+                  blocks: {
+                    upi_block: {
+                      name: 'Pay Instantly with UPI',
+                      instruments: [{ method: 'upi' }],
+                    },
+                    other_block: {
+                      name: 'Other Payment Methods',
+                      instruments: [{ method: 'card' }, { method: 'netbanking' }, { method: 'wallet' }],
+                    },
+                  },
+                  sequence: ['block.upi_block', 'block.other_block'],
+                  preferences: { show_default_blocks: false },
+                },
+              },
+            }
+          : {}),
         prefill: {
           name: user.fullName || '',
           email: user.email || '',
           contact: orderPayload.contactPhone || user.phone || '',
+          ...(isUpiPreferred ? { method: 'upi' } : {}),
         },
         notes: {
           deliveryAddress: orderPayload.deliveryAddress,
           deliverySlot: orderPayload.deliverySlot,
+          paymentChannel: preferredChannel,
         },
         theme: {
           color: '#155d38',
@@ -186,6 +216,7 @@ export default function CartPage() {
                 razorpay_order_id: razorpayResponse.razorpay_order_id,
                 razorpay_payment_id: razorpayResponse.razorpay_payment_id,
                 razorpay_signature: razorpayResponse.razorpay_signature,
+                paymentChannel: preferredChannel,
                 ...orderPayload,
               }),
             });
@@ -230,8 +261,10 @@ export default function CartPage() {
     };
 
     try {
-      if (paymentMethod === 'razorpay') {
-        await handleRazorpayCheckout(orderPayload);
+      if (paymentMethod === 'razorpay_upi') {
+        await handleRazorpayCheckout(orderPayload, 'upi');
+      } else if (paymentMethod === 'razorpay') {
+        await handleRazorpayCheckout(orderPayload, 'online');
       } else {
         await handleCodCheckout(orderPayload);
       }
@@ -609,6 +642,35 @@ export default function CartPage() {
                     <div className="grid grid-cols-1 gap-2">
                       <button
                         type="button"
+                        onClick={() => setPaymentMethod('razorpay_upi')}
+                        className={`p-3.5 rounded-xl border text-left transition flex items-center justify-between ${
+                          paymentMethod === 'razorpay_upi'
+                            ? 'border-[#155d38] bg-[#e5f7e8]/70 ring-2 ring-[#155d38]/20'
+                            : 'border-gray-200 bg-white hover:bg-gray-50'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-extrabold text-gray-900">UPI (GPay / PhonePe / Paytm)</span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                              Razorpay UPI
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-gray-500 mt-0.5">
+                            Instant UPI QR or UPI ID · Test UPI: <span className="font-mono text-gray-700">success@razorpay</span>
+                          </p>
+                        </div>
+                        <span
+                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                            paymentMethod === 'razorpay_upi' ? 'border-[#155d38]' : 'border-gray-300'
+                          }`}
+                        >
+                          {paymentMethod === 'razorpay_upi' && <span className="w-2 h-2 rounded-full bg-[#155d38]" />}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => setPaymentMethod('razorpay')}
                         className={`p-3.5 rounded-xl border text-left transition flex items-center justify-between ${
                           paymentMethod === 'razorpay'
@@ -618,15 +680,15 @@ export default function CartPage() {
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-extrabold text-gray-900">Pay Online with Razorpay</span>
+                            <span className="text-xs font-extrabold text-gray-900">Cards / NetBanking / Wallets</span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
-                              Test Mode
+                              Razorpay
                             </span>
                           </div>
-                          <p className="text-[11px] text-gray-500 mt-0.5">UPI, Credit/Debit Cards, NetBanking, Wallets</p>
+                          <p className="text-[11px] text-gray-500 mt-0.5">Credit/Debit Cards, NetBanking &amp; Wallets</p>
                         </div>
                         <span
-                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
                             paymentMethod === 'razorpay' ? 'border-[#155d38]' : 'border-gray-300'
                           }`}
                         >
@@ -648,7 +710,7 @@ export default function CartPage() {
                           <p className="text-[11px] text-gray-500 mt-0.5">Pay cash or UPI when your harvest arrives</p>
                         </div>
                         <span
-                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                          className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
                             paymentMethod === 'cod' ? 'border-[#155d38]' : 'border-gray-300'
                           }`}
                         >
@@ -665,7 +727,13 @@ export default function CartPage() {
                     </div>
                     <div className="flex justify-between text-gray-500">
                       <span>Selected Method:</span>
-                      <span>{paymentMethod === 'razorpay' ? 'Razorpay Online' : 'Cash on Delivery (COD)'}</span>
+                      <span>
+                        {paymentMethod === 'razorpay_upi'
+                          ? 'Razorpay UPI'
+                          : paymentMethod === 'razorpay'
+                          ? 'Razorpay Online (Cards / NetBanking)'
+                          : 'Cash on Delivery (COD)'}
+                      </span>
                     </div>
                   </div>
 
@@ -675,9 +743,11 @@ export default function CartPage() {
                     className="w-full bg-green-600 text-white font-bold py-3.5 rounded-xl hover:bg-green-700 disabled:opacity-60 transition text-sm shadow-md mt-2"
                   >
                     {submitting
-                      ? paymentMethod === 'razorpay'
+                      ? paymentMethod !== 'cod'
                         ? 'Opening Razorpay…'
                         : 'Placing Order…'
+                      : paymentMethod === 'razorpay_upi'
+                      ? `Pay ₹${total.toFixed(2)} via Razorpay UPI`
                       : paymentMethod === 'razorpay'
                       ? `Pay ₹${total.toFixed(2)} with Razorpay`
                       : `Confirm COD Order (₹${total.toFixed(2)})`}

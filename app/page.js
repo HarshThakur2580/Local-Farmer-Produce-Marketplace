@@ -7,6 +7,7 @@ import Hero from '@/components/Hero';
 import Features from '@/components/Features';
 import HomeBanners from '@/components/HomeBanners';
 import ProductCard from '@/components/ProductCard';
+import DeliveryTimeline from '@/components/DeliveryTimeline';
 import Icon from '@/components/Icon';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
@@ -177,42 +178,56 @@ function CustomerHome({ user, marketplace, cartCount, total, error }) {
                   ? ord.status.charAt(0).toUpperCase() + ord.status.slice(1)
                   : 'Pending';
                 return (
-                  <div key={ord.id} className="p-4 rounded-2xl bg-[#f7f6ee] border border-[#155d38]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-black text-gray-900">#{ord.id.slice(-8).toUpperCase()}</span>
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-[#155d38]/15 text-[#155d38]">
-                          {statusLabel}
-                        </span>
-                        {ord.complaintStatus && (
-                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                            Issue: {ord.complaintStatus}
+                  <div key={ord.id} className="p-4 sm:p-5 rounded-2xl bg-[#f7f6ee] border border-[#155d38]/10 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs font-black text-gray-900">#{ord.id.slice(-8).toUpperCase()}</span>
+                          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-[#155d38]/15 text-[#155d38]">
+                            {statusLabel}
                           </span>
+                          {ord.paymentMethod && (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800">
+                              {ord.paymentMethod}
+                            </span>
+                          )}
+                          {ord.complaintStatus && (
+                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                              Issue: {ord.complaintStatus}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-gray-600">
+                          {(ord.items || []).map((it) => `${it.name} ×${it.quantity}`).join(', ')}
+                        </p>
+                        <p className="text-[11px] text-gray-400">
+                          {new Date(ord.createdAt).toLocaleString('en-IN')} · {ord.deliveryAddress || 'Standard delivery'}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-3 self-end sm:self-center">
+                        <span className="text-base font-black text-[#155d38]">₹{Number(ord.total || 0).toFixed(2)}</span>
+                        {!ord.complaintStatus && ord.status !== 'cancelled' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReportingOrderId(ord.id);
+                              setIssueText('');
+                            }}
+                            className="text-xs font-bold px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition"
+                          >
+                            Report issue
+                          </button>
                         )}
                       </div>
-                      <p className="text-xs text-gray-600">
-                        {(ord.items || []).map((it) => `${it.name} ×${it.quantity}`).join(', ')}
-                      </p>
-                      <p className="text-[11px] text-gray-400">
-                        {new Date(ord.createdAt).toLocaleString('en-IN')} · {ord.deliveryAddress || 'Standard delivery'}
-                      </p>
                     </div>
 
-                    <div className="flex items-center gap-3 self-end sm:self-center">
-                      <span className="text-base font-black text-[#155d38]">₹{Number(ord.total || 0).toFixed(2)}</span>
-                      {!ord.complaintStatus && ord.status !== 'cancelled' && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReportingOrderId(ord.id);
-                            setIssueText('');
-                          }}
-                          className="text-xs font-bold px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 transition"
-                        >
-                          Report issue
-                        </button>
-                      )}
-                    </div>
+                    <DeliveryTimeline
+                      status={ord.status}
+                      statusHistory={ord.statusHistory}
+                      deliverySlot={ord.deliverySlot}
+                      createdAt={ord.createdAt}
+                    />
                   </div>
                 );
               })}
@@ -455,24 +470,32 @@ function FarmerHome({ user, overview, error }) {
         {orders.length > 0 && (
           <div className="soft-panel p-6 sm:p-8">
             <h2 className="text-2xl font-black tracking-[-0.04em] mb-4">Recent customer orders</h2>
-            <div className="space-y-3">
+            <div className="space-y-4">
               {orders.map((ord) => (
-                <div key={ord.id} className="p-4 rounded-2xl bg-[#f7f6ee] border border-[#155d38]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-black text-gray-900">
-                      Order #{ord.id.slice(-8).toUpperCase()} · {ord.customerName || 'Customer'}
-                    </p>
-                    <p className="text-xs text-gray-600 mt-1">
-                      {(ord.items || []).map((it) => `${it.name} ×${it.quantity}`).join(', ')}
-                    </p>
-                    <p className="text-[11px] text-gray-400 mt-0.5">
-                      {ord.deliveryAddress} · {ord.deliverySlot}
-                    </p>
+                <div key={ord.id} className="p-4 sm:p-5 rounded-2xl bg-[#f7f6ee] border border-[#155d38]/10 space-y-3.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-black text-gray-900">
+                        Order #{ord.id.slice(-8).toUpperCase()} · {ord.customerName || 'Customer'}
+                      </p>
+                      <p className="text-xs text-gray-600 mt-1">
+                        {(ord.items || []).map((it) => `${it.name} ×${it.quantity}`).join(', ')}
+                      </p>
+                      <p className="text-[11px] text-gray-400 mt-0.5">
+                        {ord.deliveryAddress} · {ord.deliverySlot}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-sm font-black text-[#155d38]">₹{Number(ord.total || 0).toFixed(2)}</span>
+                      <p className="text-[11px] font-bold uppercase text-gray-500 mt-0.5">{ord.status}</p>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <span className="text-sm font-black text-[#155d38]">₹{Number(ord.total || 0).toFixed(2)}</span>
-                    <p className="text-[11px] font-bold uppercase text-gray-500 mt-0.5">{ord.status}</p>
-                  </div>
+                  <DeliveryTimeline
+                    status={ord.status}
+                    statusHistory={ord.statusHistory}
+                    deliverySlot={ord.deliverySlot}
+                    createdAt={ord.createdAt}
+                  />
                 </div>
               ))}
             </div>

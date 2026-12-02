@@ -377,6 +377,13 @@ export async function POST(request) {
           }
         }
 
+        order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+        order.statusHistory.push({
+          status: normalized,
+          note: `Updated from ${previousStatus} to ${normalized} by Super Admin`,
+          timestamp: new Date(),
+        });
+
         await order.save();
         await writeAudit(
           auth.admin,
@@ -426,6 +433,13 @@ export async function POST(request) {
         order.paymentStatus = 'Refunded';
         order.payoutStatus = 'Cancelled';
         order.status = 'cancelled';
+        order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+        order.statusHistory.push({
+          status: 'cancelled',
+          note: `Full refund of ₹${order.total} processed by Super Admin`,
+          timestamp: new Date(),
+        });
+
         await order.save();
 
         await writeAudit(

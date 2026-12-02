@@ -52,6 +52,13 @@ const OrderSchema = new mongoose.Schema(
       default: null,
     },
     complaintNotes: { type: String, trim: true, default: '' },
+    statusHistory: [
+      {
+        status: { type: String, required: true },
+        note: { type: String, default: '' },
+        timestamp: { type: Date, default: Date.now },
+      },
+    ],
   },
   { timestamps: true }
 );

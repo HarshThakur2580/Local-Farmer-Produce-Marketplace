@@ -15,10 +15,13 @@ export default function AdminDashboardPage() {
     categories,
     orders,
     payments,
+    reviews,
     pendingApprovalsCount,
     totalRevenue,
     approveFarmer,
     approveProduct,
+    refreshAdminData,
+    isRefreshing,
   } = useAdmin();
 
   // Pending items
@@ -27,15 +30,18 @@ export default function AdminDashboardPage() {
   const recentOrders = orders.slice(0, 5);
   const recentFarmers = farmers.slice(0, 4);
 
-  // Live marketplace footprint. No fabricated historical values are shown.
+  // Live marketplace footprint. Real MongoDB entity counts with distinct bar styling.
   const chartData = [
-    { label: 'Customers', value: customers.length },
-    { label: 'Farmers', value: farmers.length },
-    { label: 'Products', value: products.length },
-    { label: 'Orders', value: orders.length },
-    { label: 'Payments', value: payments.length },
+    { label: 'Customers', value: customers.length, href: '/admin/customers', gradient: 'from-emerald-600 to-green-400', badge: 'bg-emerald-50 text-emerald-800' },
+    { label: 'Farmers', value: farmers.length, href: '/admin/farmers', gradient: 'from-teal-600 to-emerald-400', badge: 'bg-teal-50 text-teal-800' },
+    { label: 'Products', value: products.length, href: '/admin/products', gradient: 'from-green-700 to-lime-400', badge: 'bg-lime-50 text-green-800' },
+    { label: 'Orders', value: orders.length, href: '/admin/orders', gradient: 'from-orange-500 to-amber-400', badge: 'bg-amber-50 text-amber-800' },
+    { label: 'Payments', value: payments.length, href: '/admin/payments', gradient: 'from-blue-600 to-sky-400', badge: 'bg-blue-50 text-blue-800' },
+    { label: 'Reviews', value: reviews.length, href: '/admin/reviews', gradient: 'from-amber-500 to-yellow-400', badge: 'bg-yellow-50 text-amber-800' },
   ];
   const largestCount = Math.max(1, ...chartData.map((item) => item.value));
+  const totalEntities = chartData.reduce((sum, item) => sum + item.value, 0);
+  const totalStockUnits = products.reduce((sum, p) => sum + Number(p.stock || 0), 0);
   const largestCategoryCount = Math.max(1, ...categories.map((item) => item.productsCount || 0));
 
   return (
@@ -116,41 +122,73 @@ export default function AdminDashboardPage() {
       {/* Analytics Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Live marketplace footprint */}
-        <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-gray-100 shadow-xs">
+        <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-gray-100 shadow-xs flex flex-col justify-between">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
             <div>
               <h3 className="font-bold text-gray-900 text-base">
                 Live marketplace footprint
               </h3>
               <p className="text-xs text-gray-400 mt-0.5">
-                Current MongoDB-backed records by entity
+                Real-time MongoDB collection counts across your marketplace
               </p>
             </div>
 
-            <span className="eyebrow text-[#155d38]">Live data</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => refreshAdminData()}
+                disabled={isRefreshing}
+                className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-emerald-800 transition disabled:opacity-50"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                {isRefreshing ? 'Syncing…' : 'Live data'}
+              </button>
+            </div>
           </div>
 
-          {/* Bar Chart Visualizer */}
-          <div className="h-64 flex items-end justify-between gap-3 pt-6 border-b border-gray-100 pb-2">
-            {chartData.map((d) => (
-              <div key={d.label} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                <div className="opacity-0 group-hover:opacity-100 transition-opacity text-xs font-black text-[#10251a] bg-[#e5f7e8] px-2 py-1 rounded-full whitespace-nowrap mb-1">
-                  {d.value}
-                </div>
-                <div className="w-full max-w-[48px] bg-green-100 rounded-t-xl group-hover:bg-green-200 transition-colors relative overflow-hidden flex items-end">
-                  <div
-                    className="w-full bg-gradient-to-t from-green-600 to-emerald-400 rounded-t-xl transition-all duration-500"
-                    style={{ height: `${d.value === 0 ? 2 : Math.max(12, (d.value / largestCount) * 100)}%` }}
-                  />
-                </div>
-                <span className="text-xs font-semibold text-gray-500 mt-1">{d.label}</span>
-              </div>
-            ))}
+          {/* Interactive Bar Chart Visualizer (fixed explicit bar track height) */}
+          <div className="relative pt-4 pb-2 border-b border-gray-100">
+            {/* Subtle horizontal reference lines */}
+            <div className="pointer-events-none absolute inset-x-0 top-10 bottom-10 flex flex-col justify-between">
+              <div className="border-t border-dashed border-gray-100" />
+              <div className="border-t border-dashed border-gray-100" />
+              <div className="border-t border-dashed border-gray-100" />
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 sm:gap-4 items-end relative z-10">
+              {chartData.map((d) => {
+                const heightPercent = d.value === 0 ? 6 : Math.max(18, Math.round((d.value / largestCount) * 100));
+                return (
+                  <Link
+                    key={d.label}
+                    href={d.href}
+                    className="flex flex-col items-center gap-2 group"
+                    title={`View ${d.label} (${d.value})`}
+                  >
+                    <span className={`text-xs font-black px-2.5 py-0.5 rounded-full ${d.badge} group-hover:scale-105 transition`}>
+                      {d.value}
+                    </span>
+                    <div className="w-full max-w-[52px] h-44 bg-gray-100/80 rounded-2xl p-1 flex items-end overflow-hidden border border-gray-200/60 group-hover:border-emerald-300 transition">
+                      <div
+                        className={`w-full rounded-xl bg-gradient-to-t ${d.gradient} transition-all duration-700 shadow-xs`}
+                        style={{ height: `${heightPercent}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] sm:text-xs font-bold text-gray-600 group-hover:text-emerald-700 transition">
+                      {d.label}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="flex items-center justify-between pt-4 text-xs text-gray-500">
-            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full bg-green-600" /><span>Current database count</span></span>
-            <span className="font-semibold text-emerald-700">Updated on dashboard load</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-4 text-xs text-gray-500">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+              <span><strong>{totalEntities}</strong> total live records · <strong>{totalStockUnits}</strong> units in stock</span>
+            </span>
+            <span className="font-semibold text-emerald-700">Click any bar to inspect</span>
           </div>
         </div>
 

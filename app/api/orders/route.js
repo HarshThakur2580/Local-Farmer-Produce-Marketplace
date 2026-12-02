@@ -152,6 +152,9 @@ export async function POST(request) {
       paymentStatus: 'Completed',
       payoutStatus: 'Scheduled',
       commissionRate: Number(settings.platformCommissionRate ?? 10),
+      statusHistory: [
+        { status: 'pending', note: 'Order placed (Cash on Delivery)', timestamp: new Date() },
+      ],
     });
 
     return NextResponse.json({ order: order.toJSON() }, { status: 201 });

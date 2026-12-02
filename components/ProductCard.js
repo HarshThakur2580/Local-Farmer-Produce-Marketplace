@@ -4,18 +4,25 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Icon from '@/components/Icon';
+import EditProductModal from '@/components/EditProductModal';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product: initialProduct, onProductUpdated, onProductDeleted }) {
   const { addToCart, cartItems } = useCart();
   const { user } = useAuth();
+  const [product, setProduct] = useState(initialProduct);
+  const [deleted, setDeleted] = useState(false);
   const canShop = user?.accountType === 'customer';
+  const isOwner = Boolean(user?.accountType === 'farmer' && product.ownerId && user.id && product.ownerId === user.id);
   const [addedAnimation, setAddedAnimation] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [reviewsOpen, setReviewsOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [liveRating, setLiveRating] = useState(Number(product.rating || 0));
   const [liveReviewsCount, setLiveReviewsCount] = useState(Number(product.reviews || product.reviewsCount || 0));
+
+  if (deleted) return null;
 
   const cartItem = cartItems?.find((item) => item.id === product.id);
   const currentQuantity = cartItem ? cartItem.quantity : 0;
@@ -39,6 +46,7 @@ export default function ProductCard({ product }) {
               alt={product.name}
               fill
               unoptimized
+              loading="eager"
               sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
               onError={() => setImgError(true)}
               className="object-cover group-hover:scale-105 duration-700"
@@ -149,6 +157,18 @@ export default function ProductCard({ product }) {
               >
                 Sign in to buy
               </Link>
+            ) : isOwner ? (
+              <button
+                type="button"
+                onClick={() => setEditOpen(true)}
+                className={`min-h-11 rounded-full px-4 text-xs font-black transition ${
+                  product.stock <= 0
+                    ? 'bg-rose-600 text-white hover:bg-rose-700'
+                    : 'bg-[#032515] text-white hover:bg-[#155d38]'
+                }`}
+              >
+                {product.stock <= 0 ? 'Restock now' : 'Edit / Restock'}
+              </button>
             ) : (
               <span className="min-h-11 rounded-full bg-[#f4511e]/10 px-4 grid place-items-center text-xs font-black text-[#b63814]">
                 Seller view
@@ -169,6 +189,22 @@ export default function ProductCard({ product }) {
             setLiveReviewsCount(nextCount);
           }}
           onClose={() => setReviewsOpen(false)}
+        />
+      )}
+
+      {editOpen && (
+        <EditProductModal
+          product={product}
+          onSaved={(updated) => {
+            setProduct(updated);
+            setImgError(false);
+            onProductUpdated?.(updated);
+          }}
+          onDeleted={(id) => {
+            setDeleted(true);
+            onProductDeleted?.(id);
+          }}
+          onClose={() => setEditOpen(false)}
         />
       )}
     </>
