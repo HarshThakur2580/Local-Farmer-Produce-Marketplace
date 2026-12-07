@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PageWrapper from '@/components/PageWrapper';
 import Icon from '@/components/Icon';
+import Loader from '@/components/Loader';
 import { useAuth } from '@/context/AuthContext';
 
 export default function LoginPage() {
@@ -46,7 +47,7 @@ export default function LoginPage() {
 
           <div className="auth-card p-6 sm:p-10 flex flex-col justify-center order-1">
             {sessionLoading ? (
-              <div className="py-20 text-center"><span className="inline-block w-9 h-9 rounded-full border-2 border-[#155d38] border-t-transparent animate-spin" /><p className="mt-4 text-sm text-[#607068]">Checking your session…</p></div>
+              <Loader text="Checking your session…" />
             ) : user ? (
               <SignedInCard user={user} logout={logout} />
             ) : (

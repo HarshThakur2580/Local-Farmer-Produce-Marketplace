@@ -9,6 +9,7 @@ import HomeBanners from '@/components/HomeBanners';
 import ProductCard from '@/components/ProductCard';
 import DeliveryTimeline from '@/components/DeliveryTimeline';
 import Icon from '@/components/Icon';
+import Loader from '@/components/Loader';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 
@@ -72,10 +73,7 @@ function LoadingHome({ text = 'Loading your marketplace' }) {
   return (
     <PageWrapper>
       <div className="min-h-[65vh] bg-[#032515] text-white grid place-items-center px-4">
-        <div className="text-center">
-          <span className="inline-block w-10 h-10 rounded-full border-2 border-[#79e87e] border-t-transparent animate-spin" />
-          <p className="mt-4 text-sm text-white/60">{text}…</p>
-        </div>
+        <Loader dark text={`${text}…`} />
       </div>
     </PageWrapper>
   );

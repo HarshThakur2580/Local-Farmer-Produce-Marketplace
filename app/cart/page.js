@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import PageWrapper from '@/components/PageWrapper';
 import Icon from '@/components/Icon';
+import Loader from '@/components/Loader';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 
@@ -67,10 +68,7 @@ export default function CartPage() {
     return (
       <PageWrapper>
         <div className="min-h-[60vh] flex items-center justify-center">
-          <div className="flex flex-col items-center gap-3">
-            <Icon name="cart" className="w-10 h-10 text-[#79e87e] animate-pulse" />
-            <p className="text-sm text-gray-500">Loading your cart...</p>
-          </div>
+          <Loader text="Loading your cart..." />
         </div>
       </PageWrapper>
     );

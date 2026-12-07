@@ -6,6 +6,7 @@ import PageWrapper from '@/components/PageWrapper';
 import ContactFarmerModal from '@/components/ContactFarmerModal';
 import { useAuth } from '@/context/AuthContext';
 import Icon from '@/components/Icon';
+import Loader from '@/components/Loader';
 
 export default function FarmersPage() {
   const { user } = useAuth();
@@ -161,7 +162,7 @@ export default function FarmersPage() {
         </div>
 
         {loading ? (
-          <div className="text-center py-20 text-sm text-gray-500">Loading farmers...</div>
+          <Loader text="Loading farmers..." />
         ) : loadError ? (
           <div className="text-center py-20 bg-red-50 rounded-2xl border border-red-100 text-red-700">{loadError}</div>
         ) : filteredFarmers.length === 0 ? (
@@ -199,8 +200,9 @@ export default function FarmersPage() {
 
 function FarmerCard({ farmer, onContact }) {
   return (
-    <div className="bg-[#fffef8] rounded-[1.75rem] border border-[#155d38]/12 shadow-[0_18px_45px_rgba(9,65,38,.07)] hover:-translate-y-1 hover:shadow-[0_24px_55px_rgba(9,65,38,.13)] p-6 flex flex-col justify-between transition">
-      <div>
+    <div className="uiverse-3d-parent">
+      <div className="uiverse-3d-card bg-[#fffef8] rounded-[1.75rem] border border-[#155d38]/12 shadow-[0_18px_45px_rgba(9,65,38,.07)] p-6 flex flex-col justify-between">
+        <div className="uiverse-3d-layer">
         <div className="flex items-start gap-4 mb-4">
           <div className="bg-[#e5f7e8] text-[#155d38] w-14 h-14 rounded-[1.25rem] flex items-center justify-center border border-[#155d38]/10 flex-shrink-0"><Icon name="farmer" className="w-7 h-7" /></div>
           <div className="flex-1 min-w-0">
@@ -259,7 +261,7 @@ function FarmerCard({ farmer, onContact }) {
         </div>
       </div>
 
-      <div className="border-t border-gray-100 pt-4 flex items-center justify-between gap-2 mt-auto">
+      <div className="uiverse-3d-layer-high border-t border-gray-100 pt-4 flex items-center justify-between gap-2 mt-auto">
         <button
           type="button"
           onClick={onContact}
@@ -274,6 +276,7 @@ function FarmerCard({ farmer, onContact }) {
         >
           <span>View products</span>
         </Link>
+      </div>
       </div>
     </div>
   );

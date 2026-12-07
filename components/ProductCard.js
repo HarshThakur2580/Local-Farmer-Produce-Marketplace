@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Icon from '@/components/Icon';
+import Loader from '@/components/Loader';
 import EditProductModal from '@/components/EditProductModal';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
@@ -38,8 +39,9 @@ export default function ProductCard({ product: initialProduct, onProductUpdated,
 
   return (
     <>
-      <article className="group overflow-hidden rounded-[1.75rem] border border-[#155d38]/15 bg-[#fffef8] shadow-[0_18px_45px_rgba(9,65,38,0.07)] flex flex-col hover:-translate-y-1 hover:shadow-[0_24px_55px_rgba(9,65,38,0.13)] transition">
-        <div className="relative h-52 overflow-hidden bg-[#e5f7e8]">
+      <div className="uiverse-3d-parent">
+      <article className="uiverse-3d-card group rounded-[1.75rem] border border-[#155d38]/15 bg-[#fffef8] shadow-[0_18px_45px_rgba(9,65,38,0.07)] flex flex-col">
+        <div className="relative h-52 rounded-t-[1.75rem] overflow-hidden bg-[#e5f7e8]">
           {product.image && !imgError ? (
             <Image
               src={product.image}
@@ -72,7 +74,7 @@ export default function ProductCard({ product: initialProduct, onProductUpdated,
           </div>
         </div>
 
-        <div className="p-5 flex-1 flex flex-col">
+        <div className="uiverse-3d-layer p-5 flex-1 flex flex-col">
           <div className="flex-1">
             <div className="flex items-center justify-between gap-2 mb-2">
               {product.isOrganic ? (
@@ -120,7 +122,7 @@ export default function ProductCard({ product: initialProduct, onProductUpdated,
             )}
           </div>
 
-          <div className="mt-5 pt-4 border-t border-[#155d38]/10 flex items-center justify-between gap-3">
+          <div className="uiverse-3d-layer-high mt-5 pt-4 border-t border-[#155d38]/10 flex items-center justify-between gap-3">
             <div>
               <span className="text-2xl font-black tracking-[-0.04em] text-[#155d38]">
                 ₹{Number(product.price).toFixed(2)}
@@ -177,6 +179,7 @@ export default function ProductCard({ product: initialProduct, onProductUpdated,
           </div>
         </div>
       </article>
+      </div>
 
       {reviewsOpen && (
         <ProductReviewsModal
@@ -390,7 +393,7 @@ function ProductReviewsModal({ product, user, liveRating, liveReviewsCount, onRa
         <div className="space-y-3">
           <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400">Customer Reviews</h4>
           {loading ? (
-            <p className="text-xs text-gray-400 py-6 text-center">Loading reviews…</p>
+            <Loader compact text="Loading reviews…" />
           ) : reviews.length === 0 ? (
             <p className="text-xs text-gray-400 py-6 text-center bg-gray-50 rounded-2xl">
               No reviews yet. Be the first customer to rate {product.name}!

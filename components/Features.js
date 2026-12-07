@@ -1,7 +1,36 @@
+/*
+ * From Uiverse.io by Smit-Prajapati - https://uiverse.io/Smit-Prajapati/smart-liger-5
+ * MIT License, Copyright (c) Smit-Prajapati (Smit Prajapati)
+ */
+
+import Link from 'next/link';
+import Icon from '@/components/Icon';
+
 const features = [
-  { tag: '01', title: 'Know your grower', description: 'Every farm profile tells you who produced your food, where it came from, and what makes it special.' },
-  { tag: '02', title: 'Buy what is in season', description: 'Browse real listings published by local farmers instead of a fixed catalogue of placeholder products.' },
-  { tag: '03', title: 'Keep value local', description: 'A direct connection gives customers fresher choices and farmers more control over pricing.' },
+  {
+    tag: '01',
+    title: 'Know your grower',
+    description: 'Every farm profile tells you who produced your food, where it came from, and what makes it special.',
+    href: '/farmers',
+    cta: 'Meet farmers',
+    icons: ['farmer', 'location', 'award'],
+  },
+  {
+    tag: '02',
+    title: 'Buy what is in season',
+    description: 'Browse real listings published by local farmers instead of a fixed catalogue of placeholder products.',
+    href: '/products',
+    cta: 'Browse products',
+    icons: ['leaf', 'spark', 'cart'],
+  },
+  {
+    tag: '03',
+    title: 'Keep value local',
+    description: 'A direct connection gives customers fresher choices and farmers more control over pricing.',
+    href: '/register',
+    cta: 'Join marketplace',
+    icons: ['shield', 'check', 'store'],
+  },
 ];
 
 export default function Features() {
@@ -18,15 +47,52 @@ export default function Features() {
           </p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4 mt-14">
+        <div className="grid md:grid-cols-3 gap-7 mt-14">
           {features.map((feature, index) => (
-            <article key={feature.title} className={`rounded-[2rem] p-7 sm:p-8 min-h-72 flex flex-col justify-between border ${index === 1 ? 'bg-[#f4511e] border-[#f4511e] text-white md:-translate-y-5' : 'bg-[#fffef8] border-[#155d38]/15 text-[#10251a]'}`}>
-              <span className="text-xs font-black tracking-[0.16em] opacity-60">{feature.tag}</span>
-              <div>
-                <h3 className="text-2xl font-black tracking-[-0.04em]">{feature.title}</h3>
-                <p className={`mt-3 leading-relaxed ${index === 1 ? 'text-white/75' : 'text-[#607068]'}`}>{feature.description}</p>
-              </div>
-            </article>
+            <div
+              key={feature.title}
+              className={`uiverse-card-parent ${index === 1 ? 'md:-translate-y-4' : ''}`}
+            >
+              <article className="uiverse-card">
+                <div className="uiverse-card-logo" aria-hidden="true">
+                  <span className="uiverse-card-circle uiverse-card-circle1" />
+                  <span className="uiverse-card-circle uiverse-card-circle2" />
+                  <span className="uiverse-card-circle uiverse-card-circle3" />
+                  <span className="uiverse-card-circle uiverse-card-circle4" />
+                  <span className="uiverse-card-circle uiverse-card-circle5">{feature.tag}</span>
+                </div>
+
+                <div className="uiverse-card-glass" aria-hidden="true" />
+
+                <div className="uiverse-card-content">
+                  <h3 className="uiverse-card-title">{feature.title}</h3>
+                  <p className="uiverse-card-text">{feature.description}</p>
+                </div>
+
+                <div className="uiverse-card-bottom">
+                  <div className="uiverse-card-actions" aria-hidden="true">
+                    {feature.icons.map((iconName) => (
+                      <span key={iconName} className="uiverse-card-action-btn">
+                        <Icon name={iconName} className="w-3.5 h-3.5" />
+                      </span>
+                    ))}
+                  </div>
+                  <Link href={feature.href} className="uiverse-card-view-more">
+                    <span className="uiverse-card-view-more-btn">{feature.cta}</span>
+                    <svg
+                      className="uiverse-card-view-more-svg"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m9 6 6 6-6 6" />
+                    </svg>
+                  </Link>
+                </div>
+              </article>
+            </div>
           ))}
         </div>
       </div>

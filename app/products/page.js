@@ -5,6 +5,7 @@ import Link from 'next/link';
 import PageWrapper from '@/components/PageWrapper';
 import ProductCard from '@/components/ProductCard';
 import Icon from '@/components/Icon';
+import Loader from '@/components/Loader';
 import { useAuth } from '@/context/AuthContext';
 
 export default function ProductsPage() {
@@ -226,7 +227,7 @@ export default function ProductsPage() {
 
         {/* Products Grid */}
         {loading ? (
-          <div className="text-center py-20 text-sm text-gray-500">Loading products...</div>
+          <Loader text="Loading products..." />
         ) : loadError ? (
           <div className="text-center py-20 bg-red-50 rounded-2xl border border-red-100 text-red-700">{loadError}</div>
         ) : filteredProducts.length === 0 ? (

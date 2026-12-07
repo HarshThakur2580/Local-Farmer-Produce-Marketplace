@@ -36,8 +36,8 @@ export default function AdminHeader({ onOpenSidebar }) {
   const totalAlerts = pendingApprovalsCount + flaggedReviewsCount + openComplaintsCount;
 
   return (
-    <header className="sticky top-0 z-30 px-4 sm:px-6 py-3 bg-[#eef5ec]/90 backdrop-blur-xl border-b border-[#155d38]/10">
-      <div className="min-h-14 flex items-center justify-between gap-4 rounded-[1.25rem] bg-[#fffef8] border border-[#155d38]/10 px-3 sm:px-5 shadow-[0_12px_35px_rgba(9,65,38,.06)]">
+    <header className="sticky top-0 z-30 px-4 sm:px-6 py-3 bg-[#e9f5ec]/60 backdrop-blur-xl border-b border-white/50">
+      <div className="min-h-14 flex items-center justify-between gap-4 rounded-[1.25rem] bg-white/70 backdrop-blur-2xl border border-white/75 px-3 sm:px-5 shadow-[0_14px_40px_rgba(9,65,38,0.08),inset_0_1px_0_rgba(255,255,255,0.85)]">
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onOpenSidebar}

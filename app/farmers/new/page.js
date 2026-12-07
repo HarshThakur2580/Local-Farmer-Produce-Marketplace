@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PageWrapper from '@/components/PageWrapper';
 import Icon from '@/components/Icon';
+import Loader from '@/components/Loader';
 import { useAuth } from '@/context/AuthContext';
 
 export default function NewFarmerPage() {
@@ -65,5 +66,5 @@ export default function NewFarmerPage() {
 }
 
 function Field({ label, children }) { return <label className="block text-sm font-bold text-[#40564a] space-y-2"><span>{label}</span>{children}</label>; }
-function Loading() { return <div className="py-12 text-center text-sm text-[#607068]">Checking your account…</div>; }
+function Loading() { return <Loader text="Checking your account…" />; }
 function AccessNotice({ text }) { return <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">{text} <Link href="/login" className="font-black underline">Sign in</Link></div>; }
