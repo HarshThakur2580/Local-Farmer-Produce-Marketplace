@@ -13,7 +13,7 @@ const navLinks = [
   { label: 'Our story', href: '/about' },
 ];
 
-export default function Navbar() {
+export default function Navbar({ variant = 'default' }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState(null);
@@ -21,6 +21,7 @@ export default function Navbar() {
   const { user, isLoading: authLoading, logout } = useAuth();
   const displayCount = isLoaded ? cartCount : 0;
   const canShop = !authLoading && user?.accountType === 'customer';
+  const isGlass = variant === 'glass';
 
   const navRef = useRef(null);
   const linkRefs = useRef([]);
@@ -94,7 +95,7 @@ export default function Navbar() {
   const showSolidActivePill = isRestingOnActive || isHoveringActive;
 
   return (
-    <header className="site-header">
+    <header className={isGlass ? 'site-header-glass' : 'site-header'}>
       <div className="site-nav-rim">
         <div className="site-nav-inner flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 min-w-0 group" aria-label="Farm Fresh home">
